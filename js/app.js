@@ -400,7 +400,8 @@ function sheetSVG(sh) {
 }
 
 // ---------- PDF ----------
-// Página 1: datos generales y resumen. Páginas siguientes: una por lámina con plano y lista.
+// Mismo lenguaje visual que la pantalla de resultados: página 1 con datos generales
+// y resumen; cada lámina en su página con plano a la izquierda y tabla de piezas a la derecha.
 let logoCache = null;
 async function getLogoData() {
   if (logoCache) return logoCache;
@@ -431,16 +432,17 @@ async function exportPDF() {
   const usedFiles = files.filter((f) => f.geom && f.qty > 0);
   const totalPieces = usedFiles.reduce((a, f) => a + f.qty, 0);
 
-  const blue = [0, 102, 179], dark = [11, 31, 51], muted = [98, 110, 122];
-  const light = [234, 244, 252], rule = [214, 223, 232];
-  const PW = 210, M = 14, CW = PW - 2 * M, BOTTOM = 276, FOOT_Y = 289;
+  const NAVY = [11, 31, 51], NAVY2 = [19, 50, 79], BLUE = [0, 102, 179], BLUE2 = [11, 143, 224];
+  const ORANGE = [255, 122, 26], ORANGE2 = [255, 77, 0], INK = [11, 31, 51], MUTED = [91, 111, 132];
+  const LINE = [215, 227, 239], PALE = [234, 241, 248], PALE2 = [255, 244, 234], WHITE = [255, 255, 255];
+  const RED = [192, 57, 43];
+  const PW = 210, M = 12, CW = PW - 2 * M, BOTTOM = 280, FOOT_Y = 291;
 
   const setText = (size, style, color) => {
     doc.setFont('helvetica', style);
     doc.setFontSize(size);
     doc.setTextColor(...color);
   };
-  // Recorta un texto de una línea para que quepa en el ancho dado.
   const fit = (t, w) => {
     const s0 = String(t);
     if (doc.getTextWidth(s0) <= w) return s0;
@@ -448,107 +450,128 @@ async function exportPDF() {
     while (s.length > 1 && doc.getTextWidth(s + '…') > w) s = s.slice(0, -1);
     return s + '…';
   };
+  const card = (x, y, w, h, fill = WHITE, stroke = LINE) => {
+    doc.setFillColor(...fill);
+    doc.setDrawColor(...stroke);
+    doc.setLineWidth(0.25);
+    doc.roundedRect(x, y, w, h, 3, 3, 'FD');
+  };
+  const sectionTitle = (x, y, text) => {
+    doc.setFillColor(...ORANGE);
+    doc.roundedRect(x, y - 3.4, 1.6, 4.8, 0.6, 0.6, 'F');
+    setText(10.5, 'bold', NAVY);
+    doc.text(text, x + 4, y);
+    return y + 4;
+  };
   const band = (title, sub, tw = CW) => {
-    doc.setFillColor(...blue);
-    doc.rect(0, 0, PW, 26, 'F');
-    setText(13, 'bold', [255, 255, 255]);
-    doc.text(fit(title, tw), M, 11);
-    setText(8.5, 'normal', [255, 255, 255]);
-    doc.text(fit(sub, tw), M, 19);
+    doc.setFillColor(...NAVY);
+    doc.rect(0, 0, PW, 28, 'F');
+    doc.setFillColor(...ORANGE);
+    doc.rect(0, 28, PW, 1.2, 'F');
+    setText(13.5, 'bold', WHITE);
+    doc.text(fit(title, tw), M, 12);
+    setText(8.5, 'normal', [200, 220, 240]);
+    doc.text(fit(sub, tw), M, 20);
   };
   const newPage = (title, sub) => {
     doc.addPage();
     band(title, sub);
-    return 36;
+    return 38;
   };
-  // Si el bloque no cabe en la hoja actual, pasa a una hoja nueva y regresa la posición inicial.
   const ensure = (y, h, title, sub) => (y + h > BOTTOM ? newPage(title, sub) : y);
 
-  // Tabla con encabezado que se repite al cambiar de hoja.
-  const table = (cols, data, startY, title, sub) => {
+  // Tabla genérica con encabezado azul marino y filas alternadas
+  const table = (cols, data, startY, title, sub, x0 = M, width = CW) => {
     let ty = startY;
     const drawHeader = () => {
-      doc.setFillColor(...blue);
-      doc.rect(M, ty - 4.5, CW, 7, 'F');
-      setText(7.5, 'bold', [255, 255, 255]);
+      doc.setFillColor(...NAVY);
+      doc.rect(x0, ty - 4.6, width, 7, 'F');
+      setText(7.5, 'bold', WHITE);
       cols.forEach((c) => doc.text(c.label, c.x, ty, { align: c.align }));
       ty += 7;
     };
     drawHeader();
-    for (const row of data) {
-      setText(8, 'normal', dark);
+    data.forEach((row, ri) => {
+      setText(8.2, 'normal', INK);
       const cells = cols.map((c, i) => doc.splitTextToSize(String(row[i]), c.w));
-      const h = Math.max(...cells.map((l) => l.length)) * 3.8 + 3;
+      const h = Math.max(...cells.map((l) => l.length)) * 3.9 + 3.2;
       if (ty + h > BOTTOM) {
         newPage(title, sub);
-        ty = 36;
+        ty = 38;
         drawHeader();
-        setText(8, 'normal', dark);
+        setText(8.2, 'normal', INK);
       }
-      cells.forEach((lines, i) => doc.text(lines, cols[i].x, ty + 3.5, { align: cols[i].align }));
-      doc.setDrawColor(...rule);
-      doc.line(M, ty + h - 0.5, PW - M, ty + h - 0.5);
+      if (ri % 2 === 1) {
+        doc.setFillColor(...PALE);
+        doc.rect(x0, ty - 3.4, width, h, 'F');
+      }
+      cells.forEach((lines, i) => doc.text(lines, cols[i].x, ty + 0.6, { align: cols[i].align }));
+      doc.setDrawColor(...LINE);
+      doc.setLineWidth(0.2);
+      doc.line(x0, ty + h - 2.6, x0 + width, ty + h - 2.6);
       ty += h;
-    }
+    });
     return ty + 4;
   };
 
   // ---------- Página 1: datos generales ----------
-  band('REPORTE DE NESTING', 'Optimización de corte de lámina', CW - 34);
+  band('REPORTE DE NESTING', 'Optimización de corte de lámina', CW - 36);
   if (logo) {
-    // Logo solo en la primera hoja
-    doc.setFillColor(255, 255, 255);
-    doc.roundedRect(PW - M - 30, 1, 30, 24, 2, 2, 'F');
-    doc.addImage(logo, 'PNG', PW - M - 28, 3, 26, 21.1);
+    doc.setFillColor(...WHITE);
+    doc.roundedRect(PW - M - 31, 2.5, 31, 23, 2.5, 2.5, 'F');
+    doc.addImage(logo, 'PNG', PW - M - 29, 4.5, 27, 21.8);
   }
-  let y = 38;
-  setText(16, 'bold', dark);
+  let y = 42;
+  setText(17, 'bold', NAVY);
   doc.text(fit(project, CW), M, y);
-  y += 9;
+  y += 6;
 
+  // Tarjeta de datos del proyecto
+  card(M, y, CW, 26, PALE);
   const info = [
     ['Ensamble', assembly], ['Elaboró', prepared],
     ['Fecha de emisión', stamp], ['Unidades de trabajo', unitLabel()],
   ];
   info.forEach(([label, value], idx) => {
-    const x = M + (idx % 2) * (CW / 2);
-    const yy = y + Math.floor(idx / 2) * 12;
-    setText(7.5, 'normal', muted);
-    doc.text(label, x, yy);
-    setText(9.5, 'normal', dark);
-    doc.text(fit(value, CW / 2 - 6), x, yy + 5);
+    const x = M + 6 + (idx % 2) * (CW / 2);
+    const yy = y + 8 + Math.floor(idx / 2) * 10;
+    setText(7.3, 'normal', MUTED);
+    doc.text(label.toUpperCase(), x, yy);
+    setText(9.6, 'bold', INK);
+    doc.text(fit(value, CW / 2 - 12), x, yy + 4.4);
   });
-  y += 26;
+  y += 34;
 
   // Indicadores
   const sheetArea = rows.reduce((a, r) => a + r.sheets.length * r.def.W * r.def.H, 0);
   const usedArea = rows.reduce((a, r) => a + r.sheets.reduce((b, s) => b + s.items.reduce((c, it) => c + it.area, 0), 0), 0);
   const overallUse = sheetArea ? (usedArea / sheetArea) * 100 : 0;
   const kpis = [
-    ['Láminas requeridas', String(totalSheets)],
-    ['Piezas a fabricar', String(totalPieces)],
-    ['Uso promedio', `${overallUse.toFixed(1)}%`],
+    ['Láminas requeridas', String(totalSheets), BLUE],
+    ['Piezas a fabricar', String(totalPieces), NAVY2],
+    ['Uso promedio', `${overallUse.toFixed(1)}%`, ORANGE2],
   ];
   const bw = (CW - 8) / 3;
-  kpis.forEach(([label, value], idx) => {
+  kpis.forEach(([label, value, color], idx) => {
     const x = M + idx * (bw + 4);
-    doc.setFillColor(...light);
-    doc.roundedRect(x, y, bw, 22, 3, 3, 'F');
-    setText(7.5, 'normal', muted);
-    doc.text(label, x + 5, y + 7);
-    setText(15, 'bold', blue);
-    doc.text(value, x + 5, y + 17);
+    card(x, y, bw, 24, WHITE);
+    doc.setFillColor(...color);
+    doc.roundedRect(x, y, 2.4, 24, 1, 1, 'F');
+    setText(7.5, 'bold', MUTED);
+    doc.text(label.toUpperCase(), x + 7, y + 8);
+    setText(18, 'bold', color);
+    doc.text(value, x + 7, y + 19);
   });
-  y += 32;
+  y += 34;
 
   // Material requerido por tipo de lámina
-  setText(10.5, 'bold', blue);
-  doc.text('MATERIAL REQUERIDO', M, y);
+  y = sectionTitle(M, y, 'Material requerido');
+  y += 2;
   const matCols = [
-    { label: 'Tipo de lámina', x: M + 3, w: 96, align: 'left' },
-    { label: 'Láminas', x: M + 121, w: 20, align: 'right' },
-    { label: 'Uso', x: M + 146, w: 14, align: 'right' },
-    { label: 'Merma', x: PW - M - 3, w: 18, align: 'right' },
+    { label: 'TIPO DE LÁMINA', x: M + 3, w: 100, align: 'left' },
+    { label: 'LÁMINAS', x: M + 124, w: 20, align: 'right' },
+    { label: 'USO', x: M + 150, w: 14, align: 'right' },
+    { label: 'MERMA', x: PW - M - 3, w: 18, align: 'right' },
   ];
   const matData = rows.map((r) => [
     defLabel(r.def),
@@ -556,29 +579,31 @@ async function exportPDF() {
     r.sheets.length ? `${r.util.toFixed(1)}%` : '—',
     r.sheets.length ? `${r.waste.toFixed(1)}%` : '—',
   ]);
-  y = table(matCols, matData, y + 8, 'REPORTE DE NESTING', 'Material requerido (continuación)');
+  y = table(matCols, matData, y + 4, 'Reporte de nesting', 'Material requerido (continuación)');
 
   // Piezas del proyecto
-  y = ensure(y, 20, 'REPORTE DE NESTING', 'Piezas del proyecto (continuación)');
-  setText(10.5, 'bold', blue);
-  doc.text('PIEZAS DEL PROYECTO', M, y);
+  y = ensure(y, 24, 'Reporte de nesting', 'Piezas del proyecto (continuación)');
+  y = sectionTitle(M, y, 'Piezas del proyecto');
+  y += 2;
   const pieceCols = [
-    { label: 'Pieza', x: M + 3, w: 72, align: 'left' },
-    { label: 'Material', x: M + 78, w: 44, align: 'left' },
-    { label: 'Calibre', x: M + 124, w: 40, align: 'left' },
-    { label: 'Cant.', x: PW - M - 3, w: 14, align: 'right' },
+    { label: 'PIEZA', x: M + 3, w: 80, align: 'left' },
+    { label: 'MATERIAL', x: M + 88, w: 44, align: 'left' },
+    { label: 'CALIBRE', x: M + 136, w: 30, align: 'left' },
+    { label: 'CANT.', x: PW - M - 3, w: 14, align: 'right' },
   ];
   const pieceData = usedFiles.map((f) => [f.name, f.material, f.calibre, String(f.qty)]);
-  y = table(pieceCols, pieceData, y + 8, 'REPORTE DE NESTING', 'Piezas del proyecto (continuación)');
+  y = table(pieceCols, pieceData, y + 4, 'Reporte de nesting', 'Piezas del proyecto (continuación)');
 
   if (result.unplaced.length) {
-    const lines = doc.splitTextToSize(`No caben en la lámina: ${result.unplaced.join(', ')}`, CW);
-    y = ensure(y, lines.length * 4 + 4, 'REPORTE DE NESTING', 'Advertencias');
-    setText(8.5, 'bold', [180, 0, 0]);
-    doc.text(lines, M, y);
+    const lines = doc.splitTextToSize(`No caben en la lámina: ${result.unplaced.join(', ')}`, CW - 10);
+    const h = lines.length * 4.2 + 8;
+    y = ensure(y, h, 'Reporte de nesting', 'Advertencias');
+    card(M, y, CW, h, [253, 237, 235], [240, 190, 185]);
+    setText(8.6, 'bold', RED);
+    doc.text(lines, M + 5, y + 6);
   }
 
-  // ---------- Páginas de láminas ----------
+  // ---------- Láminas: plano a la izquierda, piezas a la derecha ----------
   for (const r of rows) {
     r.sheets.forEach((sh, i) => {
       const { W, H } = sh.def;
@@ -588,55 +613,36 @@ async function exportPDF() {
 
       const usedA = sh.items.reduce((a, it) => a + it.area, 0);
       const usePct = (usedA / (W * H)) * 100;
-      setText(8.5, 'normal', dark);
-      const infoLine = `Uso ${usePct.toFixed(1)}%  ·  Merma ${Math.max(0, 100 - usePct).toFixed(1)}%  ·  Piezas ${sh.items.length}  ·  Margen ${sh.def.margin} ${unitLabel()}  ·  Gap ${sh.def.gap} ${unitLabel()}  ·  Rotaciones ${sh.def.angles.join('°, ')}°`;
-      const infoLines = doc.splitTextToSize(infoLine, CW);
-      doc.text(infoLines, M, 35);
+      const wastePct = Math.max(0, 100 - usePct);
 
-      const labelY = 35 + infoLines.length * 4 + 5;
-      const top = labelY + 4;
-      // Lista en columnas con nombre completo: se elige el espacio mínimo que quepa
-      const flowList = (cols, areaH, force = false) => {
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7.5);
-        const textW = CW / cols - 9;
-        const out = [];
-        let col = 0, y = 0;
-        for (let i = 0; i < sh.items.length; i++) {
-          const lines = doc.splitTextToSize(sh.items[i].name, textW);
-          const h = lines.length * 3.6 + 2.6;
-          if (y + h > areaH) {
-            if (col + 1 >= cols) {
-              if (!force) return null;
-            } else {
-              col++;
-              y = 0;
-            }
-          }
-          out.push({ idx: i, col, y, lines });
-          y += h;
-        }
-        return { cols, items: out };
-      };
-      let layout = null, areaH = 0;
-      for (const ah of [30, 45, 60, 75, 95]) {
-        for (const cols of [3, 4, 5, 6]) {
-          const l = flowList(cols, ah);
-          if (l) { layout = l; areaH = ah; break; }
-        }
-        if (layout) break;
-      }
-      if (!layout) { areaH = 95; layout = flowList(6, 95, true); }
-      const maxH = Math.max(40, BOTTOM - top - areaH - 20);
-      const k = Math.min(CW / W, maxH / H); // mm por unidad de trabajo
+      // Tarjeta de métricas
+      card(M, 36, CW, 14, PALE);
+      const metrics = [
+        ['USO', `${usePct.toFixed(1)}%`], ['MERMA', `${wastePct.toFixed(1)}%`],
+        ['PIEZAS', String(sh.items.length)], ['MARGEN', `${sh.def.margin} ${unitLabel()}`],
+        ['GAP', `${sh.def.gap} ${unitLabel()}`], ['GIROS', sh.def.angles.join('°, ') + '°'],
+      ];
+      const mw = CW / metrics.length;
+      metrics.forEach(([l, v], idx) => {
+        const x = M + idx * mw + 4;
+        setText(6.8, 'bold', MUTED);
+        doc.text(l, x, 42);
+        setText(9, 'bold', NAVY);
+        doc.text(fit(v, mw - 6), x, 47);
+      });
+
+      // Plano
+      const top = 60;
+      const planeW = 112;
+      const maxH = BOTTOM - top - 6;
+      const k = Math.min(planeW / W, maxH / H);
       const X = (x) => M + x * k;
       const Y = (yy) => top + (H - yy) * k;
+      y = sectionTitle(M, 55, 'Plano de corte');
 
-      setText(9, 'bold', blue);
-      doc.text('PLANO DE CORTE', M, labelY);
-      doc.setFillColor(255, 255, 255);
-      doc.setDrawColor(...blue);
-      doc.setLineWidth(0.6);
+      doc.setFillColor(...WHITE);
+      doc.setDrawColor(...NAVY);
+      doc.setLineWidth(0.5);
       doc.rect(M, top, W * k, H * k, 'FD');
 
       const drawLoop = (poly, fill, stroke, lw) => {
@@ -650,32 +656,39 @@ async function exportPDF() {
         doc.setLineWidth(lw);
         doc.lines(deltas, X(poly[0][0]), Y(poly[0][1]), [k, -k], 'FD', true);
       };
-
       sh.items.forEach((it, idx) => {
-        drawLoop(it.poly, [218, 232, 244], blue, 0.3);
-        (it.holes || []).forEach((hole) => drawLoop(hole, [255, 255, 255], blue, 0.25));
+        drawLoop(it.poly, [204, 226, 244], BLUE, 0.3);
+        (it.holes || []).forEach((hole) => drawLoop(hole, WHITE, BLUE, 0.25));
         const [cx, cy] = centroid(it.poly);
         const minMM = Math.min(it.bb.maxX - it.bb.minX, it.bb.maxY - it.bb.minY) * k;
         const fsPt = Math.max(4.5, Math.min(8, minMM * 0.45 * 2.835));
-        setText(fsPt, 'bold', dark);
+        setText(fsPt, 'bold', NAVY);
         doc.text(String(idx + 1), X(cx), Y(cy) + fsPt * 0.124, { align: 'center' });
       });
 
-      // Piezas utilizadas: nombre completo, en columnas
-      const listY = top + H * k + 12;
-      setText(9.5, 'bold', blue);
-      doc.text('PIEZAS UTILIZADAS', M, listY);
-      const colW = CW / layout.cols;
-      layout.items.forEach(({ idx, col, y, lines }) => {
-        const x = M + col * colW;
-        const yy = listY + 7 + y;
-        doc.setFillColor(...blue);
-        doc.roundedRect(x, yy - 3.4, 5, 4.4, 0.8, 0.8, 'F');
-        setText(7, 'bold', [255, 255, 255]);
-        doc.text(String(idx + 1), x + 2.5, yy - 0.2, { align: 'center' });
-        setText(7.5, 'normal', dark);
-        doc.text(lines, x + 7, yy);
+      // Tabla agrupada por pieza (mismo contenido que la pantalla)
+      const groups = new Map();
+      sh.items.forEach((it, idx) => {
+        if (!groups.has(it.name)) groups.set(it.name, { nums: [], angles: new Set() });
+        const g = groups.get(it.name);
+        g.nums.push(idx + 1);
+        g.angles.add(it.angle);
       });
+      const listRows = [...groups.entries()].map(([name, g]) => [
+        g.nums.join(', '), name, `× ${g.nums.length}`, [...g.angles].map((a) => a + '°').join(' / '),
+      ]);
+      listRows.push(['', 'Total', `× ${sh.items.length}`, '']);
+
+      const lx = M + planeW + 8, lw = PW - M - lx;
+      let ly = sectionTitle(lx, 55, 'Piezas en esta lámina');
+      ly += 2;
+      const listCols = [
+        { label: 'ITEM', x: lx + 2, w: 16, align: 'left' },
+        { label: 'PIEZA', x: lx + 19, w: lw - 40, align: 'left' },
+        { label: 'CANT.', x: lx + lw - 19, w: 10, align: 'right' },
+        { label: 'GIRO', x: lx + lw - 2, w: 12, align: 'right' },
+      ];
+      table(listCols, listRows, ly + 4, title, `${sub} (continuación)`, lx, lw);
     });
   }
 
@@ -683,7 +696,7 @@ async function exportPDF() {
   const total = doc.getNumberOfPages();
   for (let pg = 1; pg <= total; pg++) {
     doc.setPage(pg);
-    setText(7, 'normal', muted);
+    setText(7, 'normal', MUTED);
     doc.text(`Generado por Nesting · ${stamp}`, M, FOOT_Y);
     doc.text(`Página ${pg} de ${total}`, PW - M, FOOT_Y, { align: 'right' });
   }
