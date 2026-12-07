@@ -143,7 +143,7 @@ function renderProfiles() {
       field('Material', material),
       field('Sección / medida comercial', section, 'Ej. PTR 2 × 2 × 1/8 in o ángulo 1½ × 1½ × ⅛ in'),
       field('Longitud de barra comercial (' + unit() + ')', stock, 'Longitud inicial: 6 m'),
-      field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Se descuenta una pasada de sierra por cada pieza'),
+      field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Valor inicial editable: 3 mm. Se descuenta una pasada por pieza; confirma el ancho real de tu sierra.'),
       field('Despunta inicial (' + unit() + ')', trimStart, 'Longitud descartada total, incluyendo el kerf de esa operación'),
       field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación')
     );
