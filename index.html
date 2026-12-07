@@ -2,93 +2,230 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0066b3">
   <title>Nesting de láminas</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
   <style>
+    :root {
+      --blue: #0066b3;
+      --blue-2: #0b8fe0;
+      --navy: #0b1f33;
+      --navy-2: #13324f;
+      --orange: #ff7a1a;
+      --orange-2: #ff4d00;
+      --bg: #eaf1f8;
+      --card: #ffffff;
+      --ink: #0b1f33;
+      --muted: #5b6f84;
+      --line: #d7e3ef;
+      --ok: #1f9d55;
+      --bad: #c0392b;
+      --radius: 16px;
+      --shadow: 0 10px 30px -12px rgba(11,31,51,.25), 0 2px 6px rgba(11,31,51,.06);
+    }
     [hidden] { display: none !important; }
-    .overlay { position:fixed; inset:0; background:rgba(11,31,51,.6); display:grid; place-items:center; z-index:50; }
-    .overlay-box { background:#fff; color:#0b1f33; padding:22px 26px; border-radius:12px; text-align:center; font-weight:600; min-width:220px; box-shadow:0 6px 24px rgba(0,0,0,.25); }
-    .spinner { width:44px; height:44px; margin:0 auto 12px; border:5px solid #dce5ed; border-top-color:#ff7a1a; border-radius:50%; animation:spin .9s linear infinite; }
-    @keyframes spin { to { transform:rotate(360deg); } }
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f4f6f8; color: #222; max-width: 1200px; margin-inline: auto; }
-    h1 { font-size: 1.4rem; margin: 0 0 12px; }
-    h2 { font-size: 1.1rem; margin: 0 0 10px; }
-    h3 { font-size: 1rem; margin: 18px 0 6px; }
-    .card { background: #fff; border-radius: 10px; padding: 14px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-    label { display: flex; flex-direction: column; font-size: .85rem; gap: 4px; }
-    label span { color: #444; }
-    input[type=number], input[type=text], select { padding: 8px; font-size: 1rem; border: 1px solid #bbb; border-radius: 6px; width: 100%; box-sizing: border-box; }
-    input[type=file] { font-size: .95rem; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-    td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #eee; vertical-align: middle; }
-    td input { min-width: 90px; }
-    td input[type=number] { min-width: 60px; width: 80px; }
-    button { padding: 10px 14px; font-size: 1rem; border: 0; border-radius: 8px; background: #0066b3; color: #fff; margin: 4px 6px 4px 0; }
-    button:disabled { background: #9aa; }
-    button.danger { background: #a33; }
-    button.small { padding: 6px 10px; font-size: .9rem; margin-top: 8px; }
-    .defcard { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
-    .defhead { font-weight: bold; margin-bottom: 8px; }
-    .err { color: #b00020; }
-    .ok { color: #2e7d32; }
-    .big { font-size: 1.4rem; font-weight: bold; margin: 4px 0 10px; }
-    .small { font-size: .9rem; color: #444; margin: 8px 0 4px; }
-    .status { color: #555; font-size: .9rem; min-height: 1.2em; margin-top: 8px; }
-    .msg { color: #8a5a00; font-size: .9rem; min-height: 1em; margin-top: 6px; }
-    .tablewrap { overflow-x: auto; }
-    .nav { display:flex; gap:8px; flex-wrap:wrap; position:sticky; top:0; z-index:5; background:#f4f6f8; padding:8px 0; margin-bottom:8px; }
-    .nav button { flex:1; min-width:125px; margin:0; }
-    .nav button.active { background:#163954; outline:2px solid #8bb4d4; }
-    .panel[hidden] { display:none; }
-    .bulk { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; background:#f7fafc; border:1px solid #dce5ed; border-radius:8px; padding:10px; margin-bottom:12px; }
-    .bulk label { flex:1 1 200px; }
-    .bulk button { margin:0; }
-    .home { min-height: 80vh; display:flex; flex-direction:column; justify-content:center; gap:22px; }
-    .brand { display:flex; align-items:center; gap:14px; }
-    .brand img { height:64px; width:auto; }
-    .brand h1 { margin:0; color:#0b1f33; }
-    .type-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:16px; }
-    .type-card { position:relative; display:flex; flex-direction:column; gap:8px; text-align:left; background:#fff; color:#0b1f33; border:2px solid #0066b3; border-radius:14px; padding:20px; box-shadow:0 2px 6px rgba(0,0,0,.08); cursor:pointer; font:inherit; }
-    .type-card:hover { border-color:#ff7a1a; }
-    .type-card .type-title { font-size:1.2rem; font-weight:700; }
-    .type-card .type-desc { font-size:.92rem; color:#44556a; }
-    .type-card.disabled { border-style:dashed; border-color:#9fb3c8; cursor:default; opacity:.85; }
-    .type-card.disabled:hover { border-color:#9fb3c8; }
-    .badge { align-self:flex-start; background:#ff7a1a; color:#fff; font-size:.78rem; font-weight:700; padding:3px 9px; border-radius:999px; }
-    .appbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:10px; }
-    .appbar .brand img { height:38px; }
-    .appbar .brand span { font-weight:700; color:#0b1f33; }
-    .label-controls { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-end; background:#f7fafc; border:1px solid #dce5ed; border-radius:8px; padding:10px; margin-bottom:12px; }
-    .label-controls label { flex:1 1 260px; }
-    .label-controls label.inline { flex-direction:row; align-items:center; gap:8px; }
-    button.secondary { background:#0b1f33; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; color: var(--ink);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(1200px 500px at 90% -10%, rgba(255,122,26,.18), transparent 60%),
+        radial-gradient(1000px 500px at -10% 0%, rgba(0,102,179,.22), transparent 60%),
+        var(--bg);
+      padding: 0 0 40px;
+    }
+    .home, #sheetApp { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+    h1 { font-size: 1.6rem; margin: 0; letter-spacing: .2px; }
+    h2 { font-size: 1.1rem; margin: 0 0 12px; display:flex; align-items:center; gap:10px; }
+    h3 { font-size: 1.02rem; margin: 22px 0 8px; color: var(--navy-2); }
+    .muted { color: var(--muted); margin: 4px 0 0; }
+    .small { font-size: .9rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.45; }
 
-    .result-sheet { display:grid; grid-template-columns:minmax(180px, 1.1fr) minmax(180px, .9fr); gap:14px; align-items:stretch; border:1px solid #e0e5e9; border-radius:10px; padding:12px; margin:10px 0 16px; background:#fbfcfd; }
-    .sheet-preview { max-width:430px; width:100%; min-height:310px; justify-self:center; display:flex; align-items:stretch; }
-    svg.sheet { display:block; width:100%; height:100%; min-height:310px; max-height:none; border:1px solid #ddd; background:#fff; }
-    .piece-list { list-style:none; counter-reset:piece; margin:10px 0 0; padding:0; display:grid; gap:7px; }
-    .piece-list li { counter-increment:piece; display:flex; align-items:center; gap:10px; padding:9px 11px; border:1px solid #e0e7ee; border-radius:8px; background:#fff; font-size:.92rem; overflow-wrap:anywhere; }
-    .piece-list li::before { content:counter(piece); flex:0 0 26px; width:26px; height:26px; display:grid; place-items:center; border-radius:7px; background:#0066b3; color:#fff; font-weight:700; font-size:.92rem; }
-    .project-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
-    .result-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 16px; padding:12px; border:1px solid #dce5ed; border-radius:10px; background:#f7fafc; }
-    .result-actions button { margin:0; }
-    .pdf-note { color:#4b5d6b; font-size:.88rem; margin:8px 0 0; }
-    svg .label { font-weight:900; paint-order:stroke; stroke:#fff; stroke-width:0.14em; stroke-linejoin:round; }
-    .metric { font-weight:600; }
-    .muted { color:#5d6872; font-size:.88rem; }
-    @media (max-width:650px) { .result-sheet { grid-template-columns:1fr; } .sheet-preview { max-width:320px; } .nav { position:static; } }
-    svg .bg { fill: #fff; stroke: #333; stroke-width: 2; vector-effect: non-scaling-stroke; }
-    svg .piece { fill: rgba(0,102,179,.18); stroke: #0066b3; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
-    svg .label { font-family: sans-serif; fill: #222; text-anchor: middle; }
+    /* ---------- Pantalla inicial ---------- */
+    .home { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding-top: 24px; padding-bottom: 24px; }
+    .hero {
+      position: relative; overflow: hidden; border-radius: 24px; padding: 28px;
+      background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 60%, var(--blue-2) 100%);
+      color: #fff; box-shadow: var(--shadow);
+    }
+    .hero::after {
+      content: ""; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px;
+      border-radius: 50%; background: radial-gradient(circle, rgba(255,122,26,.85), rgba(255,77,0,0) 70%);
+    }
+    .brand { display: flex; align-items: center; gap: 16px; position: relative; z-index: 1; }
+    .brand img { height: 72px; width: auto; background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+    .hero h1 { color: #fff; font-size: 2rem; }
+    .hero .muted { color: rgba(255,255,255,.85); font-size: 1rem; }
+    .type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .type-card {
+      position: relative; display: flex; flex-direction: column; gap: 10px; text-align: left;
+      background: var(--card); color: var(--ink); border: 0; border-radius: var(--radius);
+      padding: 24px; box-shadow: var(--shadow); cursor: pointer; font: inherit; overflow: hidden;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    .type-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: linear-gradient(90deg, var(--blue), var(--orange)); }
+    .type-card:not(.disabled):hover { transform: translateY(-4px); box-shadow: 0 18px 40px -14px rgba(0,102,179,.45); }
+    .type-card .type-title { font-size: 1.25rem; font-weight: 800; margin-top: 6px; }
+    .type-card .type-desc { font-size: .95rem; color: var(--muted); line-height: 1.5; }
+    .type-card.disabled { opacity: .75; cursor: default; filter: saturate(.6); }
+    .type-card.disabled::before { background: #b6c4d3; }
+    .badge { align-self: flex-start; background: linear-gradient(90deg, var(--orange), var(--orange-2)); color: #fff; font-size: .75rem; font-weight: 800; padding: 4px 11px; border-radius: 999px; letter-spacing: .3px; text-transform: uppercase; }
+
+    /* ---------- Barra superior de la app ---------- */
+    .appbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      margin: 18px 0 14px; padding: 12px 16px; border-radius: 18px;
+      background: linear-gradient(135deg, var(--navy), var(--blue)); box-shadow: var(--shadow);
+    }
+    .appbar .brand img { height: 46px; padding: 4px; border-radius: 10px; }
+    .appbar .brand span { color: #fff; font-weight: 800; font-size: 1.05rem; }
+
+    /* ---------- Navegación por pasos ---------- */
+    .nav { display: flex; gap: 8px; overflow-x: auto; padding: 6px; margin-bottom: 16px; background: rgba(255,255,255,.7); border-radius: 999px; box-shadow: 0 2px 8px rgba(11,31,51,.08); }
+    .nav button {
+      flex: 1 0 auto; border: 0; background: transparent; padding: 10px 16px; border-radius: 999px;
+      font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; white-space: nowrap; transition: all .18s ease;
+    }
+    .nav button:hover { color: var(--blue); }
+    .nav button.active { background: linear-gradient(90deg, var(--blue), var(--blue-2)); color: #fff; box-shadow: 0 6px 16px -6px rgba(0,102,179,.6); }
+
+    /* ---------- Tarjetas ---------- */
+    .card {
+      position: relative; background: var(--card); border-radius: var(--radius); padding: 22px;
+      margin-bottom: 18px; box-shadow: var(--shadow); border: 1px solid rgba(255,255,255,.7);
+      animation: rise .35s ease both;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .card h2 .step {
+      display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; flex: 0 0 30px;
+      background: linear-gradient(135deg, var(--orange), var(--orange-2)); color: #fff; font-weight: 900; font-size: .95rem;
+      box-shadow: 0 6px 14px -6px rgba(255,77,0,.7);
+    }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: .86rem; font-weight: 600; color: var(--navy-2); }
+    label > span { letter-spacing: .2px; }
+    input[type=number], input[type=text], select {
+      width: 100%; padding: 11px 12px; font: inherit; font-size: .98rem; color: var(--ink);
+      background: #f7fafd; border: 1.5px solid var(--line); border-radius: 12px; outline: none;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    input:focus, select:focus { border-color: var(--blue-2); background: #fff; box-shadow: 0 0 0 4px rgba(11,143,224,.15); }
+
+    /* Carga de archivos como zona destacada */
+    #dxf {
+      width: 100%; padding: 26px; border: 2px dashed #9dbbd6; border-radius: 16px;
+      background: linear-gradient(135deg, #f5faff, #eef6fd); cursor: pointer; font-size: .95rem; color: var(--muted);
+    }
+    #dxf::file-selector-button {
+      margin-right: 14px; padding: 11px 18px; border: 0; border-radius: 12px; font: inherit; font-weight: 800;
+      color: #fff; background: linear-gradient(90deg, var(--blue), var(--blue-2)); cursor: pointer; box-shadow: 0 6px 16px -6px rgba(0,102,179,.6);
+    }
+    #dxf:hover { border-color: var(--orange); }
+
+    .msg { color: var(--muted); font-size: .9rem; min-height: 1.2em; margin-top: 10px; }
+    .status { color: var(--muted); font-size: .9rem; min-height: 1.2em; margin-top: 10px; }
+
+    /* Controles masivos */
+    .bulk {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 14px; padding: 14px;
+      border-radius: 14px; background: linear-gradient(135deg, #f3f8fd, #fff6ee); border: 1px solid var(--line);
+    }
+    .bulk label { flex: 1 1 200px; }
+    .bulk button { margin: 0; }
+
+    /* Tabla de piezas */
+    .tablewrap { overflow-x: auto; border-radius: 14px; border: 1px solid var(--line); }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .92rem; }
+    th { position: sticky; top: 0; text-align: left; padding: 12px 10px; background: var(--navy); color: #fff; font-weight: 700; font-size: .82rem; letter-spacing: .3px; text-transform: uppercase; }
+    td { padding: 9px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+    tbody tr { transition: background .15s; }
+    tbody tr:nth-child(even) { background: #f7fbff; }
+    tbody tr:hover { background: #fff4ea; }
+    td input, td select { min-width: 110px; padding: 8px 10px; font-size: .9rem; }
+    td input[type=number] { min-width: 70px; width: 90px; }
+    .ok { color: var(--ok); font-weight: 700; }
+    .err { color: var(--bad); font-weight: 700; }
+
+    /* Botones */
+    button {
+      position: relative; padding: 12px 20px; font: inherit; font-size: .98rem; font-weight: 800; letter-spacing: .2px;
+      border: 0; border-radius: 12px; color: #fff; cursor: pointer; margin: 4px 6px 4px 0;
+      background: linear-gradient(90deg, var(--blue), var(--blue-2));
+      box-shadow: 0 8px 18px -8px rgba(0,102,179,.7);
+      transition: transform .12s ease, box-shadow .18s ease, filter .18s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 12px 24px -10px rgba(0,102,179,.75); }
+    button:active:not(:disabled) { transform: translateY(0); }
+    button:disabled { background: #b8c7d6; box-shadow: none; cursor: not-allowed; }
+    button.secondary { background: linear-gradient(90deg, var(--navy), var(--navy-2)); box-shadow: 0 8px 18px -8px rgba(11,31,51,.7); }
+    button.danger { background: linear-gradient(90deg, #b03a2e, var(--bad)); box-shadow: 0 8px 18px -8px rgba(192,57,43,.6); }
+    button.small { padding: 7px 12px; font-size: .85rem; margin-top: 10px; }
+    #calc { background: linear-gradient(90deg, var(--orange), var(--orange-2)); box-shadow: 0 10px 22px -10px rgba(255,77,0,.75); padding: 14px 26px; font-size: 1.05rem; }
+    #addDef { background: linear-gradient(90deg, var(--navy), var(--navy-2)); }
+
+    /* Tipos de lámina */
+    #defs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 4px; }
+    .defcard {
+      position: relative; border-radius: 16px; padding: 16px 16px 12px; background: linear-gradient(180deg, #fff, #f6fafe);
+      border: 1px solid var(--line); box-shadow: 0 4px 12px -8px rgba(11,31,51,.3); border-left: 6px solid var(--blue);
+    }
+    .defhead { font-weight: 800; margin-bottom: 12px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+    .defhead::before { content: "▦"; color: var(--orange); font-size: 1.1rem; }
+
+    /* Botón de cálculo */
+    .calc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
+
+    /* Resultados */
+    .result-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+    .pdf-note { color: var(--muted); font-size: .88rem; margin: 8px 0 0; }
+    #summary { margin: 10px 0 8px; }
+    .big {
+      display: inline-block; font-size: 1.9rem; font-weight: 900; margin: 6px 0 14px; padding: 8px 18px;
+      border-radius: 14px; background: linear-gradient(90deg, var(--blue), var(--blue-2)); color: #fff; box-shadow: 0 10px 24px -12px rgba(0,102,179,.8);
+    }
+    .metric { display: inline-block; margin: 0 10px 10px 0; padding: 10px 14px; border-radius: 12px; background: #f1f7fd; border: 1px solid var(--line); font-weight: 700; color: var(--navy-2); }
+    #summary table { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+    h3 { display: flex; align-items: center; gap: 8px; }
+    h3::before { content: ""; width: 10px; height: 22px; border-radius: 6px; background: linear-gradient(var(--orange), var(--blue)); }
+    .result-sheet { margin: 6px 0 22px; }
+    .sheet-preview { border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px -10px rgba(11,31,51,.3); padding: 10px; }
+    svg.sheet { width: 100%; height: auto; display: block; }
+    svg .bg { fill: #fdfefe; stroke: var(--navy); stroke-width: 2; vector-effect: non-scaling-stroke; }
+    svg .piece { fill: rgba(0,102,179,.22); stroke: var(--blue); stroke-width: 1.3; vector-effect: non-scaling-stroke; }
+    svg .label { font-family: system-ui, sans-serif; fill: var(--navy); text-anchor: middle; font-weight: 900; paint-order: stroke; stroke: #fff; stroke-width: 0.14em; stroke-linejoin: round; }
+    .piece-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .piece-list li { padding: 4px 10px; border-radius: 999px; background: #fff4ea; color: var(--navy); font-size: .82rem; font-weight: 700; border: 1px solid #ffd7b8; }
+
+    /* Opciones de etiquetas */
+    .label-controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 12px 14px; margin-bottom: 14px; border-radius: 14px; background: linear-gradient(135deg, #f3f8fd, #fff6ee); border: 1px solid var(--line); }
+    .label-controls label { flex: 1 1 260px; }
+    .label-controls label.inline { flex-direction: row; align-items: center; gap: 10px; flex: 0 0 auto; }
+    .label-controls input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--orange); }
+
+    /* Capa de carga */
+    .overlay { position: fixed; inset: 0; background: rgba(11,31,51,.55); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 50; }
+    .overlay-box { background: #fff; color: var(--navy); padding: 24px 28px; border-radius: 18px; text-align: center; font-weight: 700; min-width: 240px; box-shadow: 0 24px 50px -16px rgba(0,0,0,.4); }
+    .spinner { width: 48px; height: 48px; margin: 0 auto 14px; border: 6px solid #dbe6f1; border-top-color: var(--orange); border-radius: 50%; animation: spin .9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 640px) {
+      h1 { font-size: 1.35rem; }
+      .hero h1 { font-size: 1.6rem; }
+      .card { padding: 16px; }
+      .brand img { height: 56px; }
+      .appbar .brand img { height: 40px; }
+    }
   </style>
 </head>
 <body>
   <div id="homeScreen" class="home" hidden>
-    <header class="brand"><img src="./icons/logo.png" alt="Logo Nesting"><div><h1>Nesting</h1><p class="muted">Elige el tipo de cálculo</p></div></header>
+    <section class="hero">
+      <header class="brand"><img src="./icons/logo.png" alt="Logo Nesting"><div><h1>Nesting</h1><p class="muted">Optimiza tus láminas y cotiza con precisión</p></div></header>
+    </section>
     <div class="type-grid">
       <button type="button" class="type-card" id="openSheets">
         <span class="type-title">Nesting de láminas</span>
@@ -101,34 +238,87 @@
       </div>
     </div>
   </div>
+
   <div id="sheetApp" hidden>
-  <header class="appbar"><button type="button" id="goHome" class="secondary">← Inicio</button><div class="brand"><img src="./icons/logo.png" alt=""><span>Nesting de láminas</span></div></header>
-  <nav class="nav" aria-label="Apartados">
-    <button type="button" class="active" data-panel="filesPanel">1. Archivos y piezas</button>
-    <button type="button" data-panel="sheetsPanel">2. Láminas</button>
-    <button type="button" data-panel="resultPanel">3. Resultados</button>
-  </nav>
-  <section class="panel" id="filesPanel">
-    <div class="card">
-      <h2>1. Datos del proyecto</h2>
-      <div class="project-grid">
-        <label><span>Unidades de trabajo (aplican a todos los DXF y láminas)</span><select id="units"><option value="mm">Milímetros (mm)</option><option value="in">Pulgadas (in)</option></select></label>
-        <p class="small" style="grid-column:1/-1">Elige la unidad que tienen tus DXF antes de cargarlos. Todas las piezas, láminas, márgenes y separaciones se interpretarán en esa misma unidad. Para cambiarla después, crea un cálculo nuevo.</p>
-        <label><span>Nombre del proyecto</span><input id="projectName" type="text" placeholder="Ej. Estructura transportadora"></label>
-        <label><span>Ensamble / conjunto</span><input id="assemblyName" type="text" placeholder="Ej. Bastidor principal"></label>
-        <label><span>Elaboró</span><input id="preparedBy" type="text" placeholder="Nombre de quien elaboró"></label>
+    <header class="appbar">
+      <button type="button" id="goHome" class="secondary">← Inicio</button>
+      <div class="brand"><img src="./icons/logo.png" alt=""><span>Nesting de láminas</span></div>
+    </header>
+
+    <nav class="nav" aria-label="Apartados">
+      <button type="button" class="active" data-panel="filesPanel">1 · Archivos</button>
+      <button type="button" data-panel="sheetsPanel">2 · Láminas</button>
+      <button type="button" data-panel="resultPanel">3 · Resultados</button>
+    </nav>
+
+    <section class="panel" id="filesPanel">
+      <div class="card">
+        <h2><span class="step">1</span>Datos del proyecto</h2>
+        <div class="project-grid">
+          <label><span>Unidades de trabajo</span><select id="units"><option value="mm">Milímetros (mm)</option><option value="in">Pulgadas (in)</option></select></label>
+          <label><span>Nombre del proyecto</span><input id="projectName" type="text" placeholder="Ej. Estructura transportadora"></label>
+          <label><span>Ensamble / conjunto</span><input id="assemblyName" type="text" placeholder="Ej. Bastidor principal"></label>
+          <label><span>Elaboró</span><input id="preparedBy" type="text" placeholder="Nombre de quien elaboró"></label>
+          <p class="small" style="grid-column:1/-1">Elige la unidad que tienen tus DXF antes de cargarlos. Todas las piezas, láminas, márgenes y separaciones se interpretarán en esa misma unidad. Para cambiarla después, crea un cálculo nuevo.</p>
+        </div>
       </div>
-    </div>
-    <div class="card"><h2>2. Selecciona los DXF a nestear</h2><input id="dxf" type="file" multiple><div id="fileMsg" class="msg" aria-live="polite"></div></div>
-    <div class="card" id="piecesBox" hidden><h2>2. Cantidad, material y calibre por pieza</h2><div class="bulk"><label><span>Mismo material para todas</span><select id="bulkMaterial"></select></label><button type="button" id="bulkMaterialBtn" class="secondary">Aplicar material a todas</button><label><span>Mismo calibre para todas</span><select id="bulkCalibre"></select></label><button type="button" id="bulkCalibreBtn" class="secondary">Aplicar calibre a todas</button></div><div class="tablewrap"><table><thead><tr><th>Pieza</th><th id="areaHeader">Área mm²</th><th>Cantidad</th><th>Material</th><th>Calibre</th><th>Estado</th><th></th></tr></thead><tbody id="pieces"></tbody></table></div></div>
-  </section>
-  <section class="panel" id="sheetsPanel" hidden><div class="card"><h2>3. Láminas disponibles</h2><p class="small">Agrega un tipo de lámina por cada combinación de material, calibre y medida que tengas. Cada pieza se acomoda solo en las láminas de su mismo material y calibre.</p><div id="defs"></div><button id="addDef" class="secondary">+ Agregar tipo de lámina</button><div style="margin-top:14px"><button id="calc">Calcular nesting</button><div id="status" class="status" aria-live="polite"></div></div></div></section>
-  <section class="panel" id="resultPanel" hidden><div class="card"><h2>Resultados</h2><div class="result-actions"><button id="finalize" disabled>Guardar PDF</button><button id="exportDxf" disabled>Guardar DXF del nesting</button><button id="discard" class="danger">Crear nuevo cálculo</button></div><p class="pdf-note">Guardar el PDF no borra tu cálculo. Puedes regresar a archivos o láminas, hacer ajustes y volver a generar el documento.</p><div id="pdfStatus" class="status" aria-live="polite"></div><div id="summary"></div><div id="results"></div></div></section>
+
+      <div class="card">
+        <h2><span class="step">2</span>Selecciona los DXF a nestear</h2>
+        <input id="dxf" type="file" multiple>
+        <div id="fileMsg" class="msg" aria-live="polite"></div>
+      </div>
+
+      <div class="card" id="piecesBox" hidden>
+        <h2><span class="step">3</span>Cantidad, material y calibre por pieza</h2>
+        <div class="bulk">
+          <label><span>Mismo material para todas</span><select id="bulkMaterial"></select></label>
+          <button type="button" id="bulkMaterialBtn" class="secondary">Aplicar material a todas</button>
+          <label><span>Mismo calibre para todas</span><select id="bulkCalibre"></select></label>
+          <button type="button" id="bulkCalibreBtn" class="secondary">Aplicar calibre a todas</button>
+        </div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr><th>Pieza</th><th id="areaHeader">Área mm²</th><th>Cantidad</th><th>Material</th><th>Calibre</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="pieces"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="sheetsPanel" hidden>
+      <div class="card">
+        <h2><span class="step">4</span>Láminas disponibles</h2>
+        <p class="small">Agrega un tipo de lámina por cada combinación de material, calibre y medida que tengas. Cada pieza se acomoda solo en las láminas de su mismo material y calibre.</p>
+        <div id="defs"></div>
+        <button id="addDef" class="secondary">+ Agregar tipo de lámina</button>
+        <div class="calc-bar">
+          <button id="calc">Calcular nesting</button>
+          <div id="status" class="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="resultPanel" hidden>
+      <div class="card">
+        <h2><span class="step">5</span>Resultados</h2>
+        <div class="result-actions">
+          <button id="finalize" disabled>Guardar PDF</button>
+          <button id="exportDxf" disabled>Guardar DXF del nesting</button>
+          <button id="discard" class="danger">Crear nuevo cálculo</button>
+        </div>
+        <p class="pdf-note">Guardar el PDF no borra tu cálculo. Puedes regresar a archivos o láminas, hacer ajustes y volver a generar el documento.</p>
+        <div id="pdfStatus" class="status" aria-live="polite"></div>
+        <div id="summary"></div>
+        <div id="results"></div>
+      </div>
+    </section>
   </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <div id="loading" hidden class="overlay"><div class="overlay-box"><div class="spinner"></div><div id="loadingText"></div></div></div>
-<div id="errBox" hidden style="position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7a1212;color:#fff;padding:10px 12px;border-radius:8px;font-size:.85rem;white-space:pre-wrap"></div>
+  <div id="errBox" hidden style="position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:#7a1212;color:#fff;padding:10px 12px;border-radius:8px;font-size:.85rem;white-space:pre-wrap"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script>
     window.addEventListener('error', (e) => {
       document.getElementById('loading').hidden = true;
@@ -137,6 +327,6 @@
       b.textContent = 'Error en la app: ' + e.message + ' (línea ' + e.lineno + '). Cierra la app y vuelve a abrirla; si sigue, mándame este texto.';
     });
   </script>
-  <script type="module" src="./js/app.js?v=14"></script>
+  <script type="module" src="./js/app.js?v=15"></script>
 </body>
 </html>
