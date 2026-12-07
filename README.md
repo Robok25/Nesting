@@ -11,6 +11,25 @@ Aplicación web para calcular cuántas láminas necesitas para cortar un conjunt
 5. **Calcula** desde el apartado de láminas. El resultado muestra cuántas láminas se usan de cada tipo, su aprovechamiento y un dibujo de cada lámina.
 6. En resultados puedes **guardar el PDF** o **exportar el nesting a DXF** (contornos de lámina, piezas y recortes interiores) sin borrar el cálculo. **Crear nuevo cálculo** limpia los datos de la sesión.
 
+## Nesting de perfiles
+
+El segundo módulo realiza optimización de corte unidimensional para perfiles comerciales. Es independiente del lector DXF y del motor de nesting de láminas.
+
+1. En la pantalla inicial selecciona **Nesting de perfiles**.
+2. Captura el proyecto y la unidad de trabajo (m, mm o pulgadas).
+3. Agrega un tipo de perfil por cada combinación de familia, material, sección y longitud comercial.
+4. Define el largo de barra, kerf de sierra, despunte inicial/final y la lista de piezas con longitud y cantidad.
+5. Calcula para obtener las barras requeridas, el diagrama de cada barra, el sobrante, el aprovechamiento y el PDF.
+
+### Criterios del cálculo de perfiles
+
+- Las longitudes se convierten a milímetros internamente.
+- Se descuenta una pasada de kerf por cada pieza. Los despuntes se capturan como longitud total perdida por extremo, incluyendo el kerf de esa operación.
+- La optimización utiliza **Best Fit Decreasing (BFD)**: ordena las piezas de mayor a menor y las asigna a la barra abierta que deja el menor sobrante. Es una heurística y no garantiza el óptimo matemático global.
+- El sobrante final se reporta por separado; no se clasifica automáticamente como chatarra ni se suma al kerf.
+- El módulo trabaja con una longitud comercial por tipo de perfil y no interpreta geometría de la sección ni calcula costos.
+- Los datos permanecen en memoria durante la sesión, igual que los datos del módulo de láminas.
+
 ## Entrada DXF
 
 - Unidades: milímetros o pulgadas, seleccionadas globalmente antes de cargar archivos. Las medidas de lámina, margen y gap deben capturarse en esa misma unidad.
