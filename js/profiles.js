@@ -537,7 +537,10 @@ function exportProfilePDF() {
       const names = bar.items.map((piece, index) => (index + 1) + ') ' + piece.name + ' ' + fmt(piece.length)).join(' | ');
       const lines = doc.splitTextToSize(names, 180);
       ensure(lines.length * 4 + 3);
-      text(lines, left + 2, y, 7);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(25, 42, 58);
+      doc.text(lines, left + 2, y);
       y += lines.length * 4 + 3;
     });
     text('Longitud neta: ' + fmt(group.net) + ' | Kerf: ' + fmt(group.kerf) + ' | Despuntes: ' + fmt(group.trims) + ' | Sobrante: ' + fmt(group.remnant) + ' | Aprovechamiento: ' + group.utilization.toFixed(1) + '%', left, y, 7, 'bold');
