@@ -3,7 +3,7 @@
 // los agujeros no permiten anidar otra pieza (criterio conservador).
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
-const RECENT = 60;
+const RECENT = 15;
 const BAND = 0.6; // fracción de la altura de la pieza en la que se busca contacto
 
 export function bbox(p) {
@@ -208,7 +208,7 @@ function contactScore(sh, v, x, y) {
   const cand = translate(v.poly, x, y);
   const bb = { minX: x, minY: y, maxX: x + v.bb.maxX, maxY: y + v.bb.maxY };
   const near = nearItems(sh, bb, tol).map((idx) => sh.items[idx]);
-  const step = Math.max(3, Math.min(v.bb.maxX, v.bb.maxY) / 12);
+  const step = Math.max(3, Math.min(v.bb.maxX, v.bb.maxY) / 8);
   let total = 0;
   for (const [px, py, len] of edgeSamples(cand, step)) {
     let touch = false;
@@ -232,7 +232,7 @@ function contactScore(sh, v, x, y) {
 // En empate, la más baja y luego la más a la izquierda.
 function findPosition(sh, v) {
   const { W, H, margin, g } = sh.ctx;
-  const K = 40;
+  const K = 15;
   const xs = new Set([margin]), ys = new Set([margin]);
   const refs = sh.items.length > RECENT ? sh.items.slice(-RECENT) : sh.items;
   for (const it of refs) {
