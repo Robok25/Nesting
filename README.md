@@ -1,6 +1,6 @@
-# Nesting de láminas (PWA)
+# Nesting (PWA)
 
-Aplicación web para calcular cuántas láminas necesitas para cortar un conjunto de piezas DXF. Corre completamente en el navegador: no hay servidor ni instalación.
+Aplicación web para optimizar cortes de láminas a partir de archivos DXF y cortes unidimensionales de perfiles comerciales. Corre completamente en el navegador: no hay servidor ni instalación.
 
 ## Flujo
 
