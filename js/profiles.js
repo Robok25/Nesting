@@ -3,13 +3,6 @@
 // No importa ni modifica el lector DXF ni el motor de nesting de láminas.
 
 const $p = (id) => document.getElementById(id);
-const MATERIALS = [
-  'Acero al carbón',
-  'Acero galvanizado',
-  'Acero inoxidable 304',
-  'Acero inoxidable 316',
-  'Aluminio',
-];
 const FAMILIES = [
   'PTR rectangular',
   'PTR cuadrado',
@@ -23,7 +16,7 @@ const FAMILIES = [
 ];
 
 let profiles = [];
-let invalidateProfiles();
+let profileResult = null;
 let unitMode = 'm';
 let nextProfileId = 1;
 let nextCutId = 1;
@@ -137,9 +130,9 @@ function renderProfiles() {
     card.append(header);
 
     const config = el('div', { className: 'p-grid' });
-    const family = makeSelect(p.family, FAMILIES, (v) => { p.family = v; updateProfileHeading(p, header); });
-    const material = makeInput('text', p.material, (v) => { p.material = v; updateProfileHeading(p, header); }, 'Ej. Acero al carbón');
-    const section = makeInput('text', p.section, (v) => { p.section = v; updateProfileHeading(p, header); }, 'Ej. 2 × 2 × cal. 14');
+    const family = makeSelect(p.family, FAMILIES, (v) => { p.family = v; updateProfileHeading(p, header); invalidateProfiles(); });
+    const material = makeInput('text', p.material, (v) => { p.material = v; updateProfileHeading(p, header); invalidateProfiles(); }, 'Ej. Acero al carbón');
+    const section = makeInput('text', p.section, (v) => { p.section = v; updateProfileHeading(p, header); invalidateProfiles(); }, 'Ej. 2 × 2 × cal. 14');
     const stock = makeInput('number', fromMM(p.stockLength), (v) => { p.stockLength = v === null ? NaN : toMM(v); invalidateProfiles(); }, '6');
     const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); invalidateProfiles(); }, '0.003');
     const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); invalidateProfiles(); });
@@ -184,11 +177,10 @@ function renderProfiles() {
     const body = el('tbody');
     p.cuts.forEach((cut) => {
       const qty = Number(cut.qty) || 0;
-      const length = Number(cut.length) || 0;
       const row = el('tr');
       const nameInput = makeInput('text', cut.name, (v) => { cut.name = v; invalidateProfiles(); }, 'Ej. Travesaño A');
       const lengthInput = makeInput('number', fromMM(cut.length), (v) => { cut.length = v === null ? NaN : toMM(v); invalidateProfiles(); }, 'Ej. 2.450');
-      const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v === null ? null : Math.floor(v); invalidateProfiles(); });
+      const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v; invalidateProfiles(); });
       qtyInput.min = '1';
       qtyInput.step = '1';
       row.append(
