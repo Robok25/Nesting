@@ -144,8 +144,8 @@ function renderProfiles() {
       field('Sección / medida comercial', section, 'Ej. PTR 2 × 2 × 1/8 in o ángulo 1½ × 1½ × ⅛ in'),
       field('Longitud de barra comercial (' + unit() + ')', stock, 'Longitud inicial: 6 m'),
       field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Se descuenta una pasada de sierra por cada pieza'),
-      field('Despunta inicial (' + unit() + ')', trimStart),
-      field('Despunta final (' + unit() + ')', trimEnd)
+      field('Despunta inicial (' + unit() + ')', trimStart, 'Longitud descartada total, incluyendo el kerf de esa operación'),
+      field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación')
     );
     card.append(config);
 
@@ -178,16 +178,19 @@ function renderProfiles() {
     p.cuts.forEach((cut) => {
       const qty = Number(cut.qty) || 0;
       const row = el('tr');
+      const totalCell = el('td', { className: 'p-total-cell' });
+      const updateTotalCell = () => { totalCell.textContent = fmt((Number(cut.length) || 0) * (Number(cut.qty) || 0), 3); };
       const nameInput = makeInput('text', cut.name, (v) => { cut.name = v; invalidateProfiles(); }, 'Ej. Travesaño A');
-      const lengthInput = makeInput('number', fromMM(cut.length), (v) => { cut.length = v === null ? NaN : toMM(v); invalidateProfiles(); }, 'Ej. 2.450');
-      const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v; invalidateProfiles(); });
+      const lengthInput = makeInput('number', fromMM(cut.length), (v) => { cut.length = v === null ? NaN : toMM(v); updateTotalCell(); invalidateProfiles(); }, 'Ej. 2.450');
+      const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v; updateTotalCell(); invalidateProfiles(); });
       qtyInput.min = '1';
       qtyInput.step = '1';
+      updateTotalCell();
       row.append(
         el('td', {}, [nameInput]),
         el('td', {}, [lengthInput]),
         el('td', {}, [qtyInput]),
-        el('td', { className: 'p-total-cell', textContent: fmt(cut.length * qty, 3) }),
+        totalCell,
         el('td', {}, [makeButton('×', 'p-icon-button', () => {
           p.cuts = p.cuts.filter((item) => item.id !== cut.id);
           invalidateProfiles();
