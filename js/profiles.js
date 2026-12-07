@@ -390,6 +390,7 @@ function renderResult() {
       const addSegment = (className, grow, title, label) => {
         const seg = el('div', { className: className, title: title });
         seg.style.flexGrow = String(Math.max(grow, 0.00001));
+        seg.style.flexBasis = '0px';
         if (label) seg.append(el('span', { textContent: label }));
         track.append(seg);
       };
@@ -477,7 +478,7 @@ function exportProfilePDF() {
   doc.rect(0, 0, pageW, 30, 'F');
   text('REPORTE DE NESTING DE PERFILES', left, 13, 15, 'bold', [255, 255, 255]);
   text(profileResult.project, left, 22, 9, 'normal', [220, 232, 243]);
-  text('Generado: ' + profileResult.date.toLocaleString('es-MX'), right, 22, 7, 'normal', [220, 232, 243]);
+  text('Generado: ' + profileResult.date.toLocaleString('es-MX'), 138, 22, 7, 'normal', [220, 232, 243]);
   y = 40;
 
   const totals = profileResult.groups.reduce((acc, group) => {
