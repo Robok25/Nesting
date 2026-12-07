@@ -326,13 +326,35 @@ function renderResult() {
       const usePct = totalArea ? usedArea / totalArea * 100 : 0;
       const wastePct = Math.max(0, 100 - usePct);
       const heading = el('p', { className: 'small metric', textContent: `Lámina ${i + 1} de ${r.sheets.length} · ${sh.items.length} piezas · Uso ${usePct.toFixed(1)}% · Merma ${wastePct.toFixed(1)}%` });
-      const list = el('ol', { className: 'piece-list' });
-      sh.items.forEach((it, index) => {
-        it.displayNumber = index + 1;
-        list.append(el('li', { textContent: it.name }));
+      sh.items.forEach((it, index) => { it.displayNumber = index + 1; });
+      // Agrupa por pieza: número de item y cantidad en esta lámina
+      const groups = new Map();
+      sh.items.forEach((it) => {
+        if (!groups.has(it.name)) groups.set(it.name, { nums: [], angles: new Set() });
+        const g = groups.get(it.name);
+        g.nums.push(it.displayNumber);
+        g.angles.add(it.angle);
       });
+      const rowsList = [...groups.entries()].map(([name, g]) =>
+        el('tr', {}, [
+          el('td', { className: 'nums', textContent: g.nums.join(', ') }),
+          el('td', { textContent: name }),
+          el('td', { className: 'qty', textContent: `× ${g.nums.length}` }),
+          el('td', { className: 'muted', textContent: [...g.angles].map((a) => a + '°').join(' / ') }),
+        ])
+      );
+      const list = el('table', { className: 'piece-table' }, [
+        el('thead', {}, [el('tr', {}, ['Item', 'Pieza', 'Cant.', 'Giro'].map((t) => el('th', { textContent: t })))]),
+        el('tbody', {}, rowsList),
+        el('tfoot', {}, [el('tr', {}, [
+          el('td', { textContent: '' }),
+          el('td', { textContent: 'Total' }),
+          el('td', { className: 'qty', textContent: `× ${sh.items.length}` }),
+          el('td', { textContent: '' }),
+        ])]),
+      ]);
       const preview = el('div', { className: 'sheet-preview' }, [sheetSVG(sh)]);
-      const detail = el('div', {}, [el('div', { className: 'metric', textContent: 'Piezas utilizadas' }), el('p', { className: 'muted', textContent: 'El número dentro del plano corresponde al número de esta lista.' }), list]);
+      const detail = el('div', { className: 'detail' }, [el('div', { className: 'metric', textContent: 'Piezas en esta lámina' }), el('p', { className: 'muted', textContent: 'El número dentro del plano corresponde al item de esta lista.' }), el('div', { className: 'tablewrap' }, [list])]);
       out.append(heading, el('div', { className: 'result-sheet' }, [preview, detail]));
     });
   }

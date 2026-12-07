@@ -191,7 +191,15 @@
     #summary table { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
     h3 { display: flex; align-items: center; gap: 8px; }
     h3::before { content: ""; width: 10px; height: 22px; border-radius: 6px; background: linear-gradient(var(--orange), var(--blue)); }
-    .result-sheet { margin: 6px 0 22px; }
+    .result-sheet { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; margin: 6px 0 26px; }
+    .detail { min-width: 0; }
+    .piece-table { width: 100%; font-size: .88rem; }
+    .piece-table th { position: static; font-size: .74rem; }
+    .piece-table td { padding: 7px 8px; }
+    .piece-table .nums { font-weight: 800; color: var(--orange-2); white-space: nowrap; }
+    .piece-table .qty { font-weight: 800; color: var(--blue); white-space: nowrap; text-align: right; }
+    .piece-table tfoot td { background: #eef5fc; font-weight: 800; color: var(--navy); }
+    @media (max-width: 760px) { .result-sheet { grid-template-columns: 1fr; } }
     .sheet-preview { border-radius: 16px; background: #fff; border: 1px solid var(--line); box-shadow: 0 6px 18px -10px rgba(11,31,51,.3); padding: 10px; }
     svg.sheet { width: 100%; height: auto; display: block; }
     svg .bg { fill: #fdfefe; stroke: var(--navy); stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -327,6 +335,6 @@
       b.textContent = 'Error en la app: ' + e.message + ' (línea ' + e.lineno + '). Cierra la app y vuelve a abrirla; si sigue, mándame este texto.';
     });
   </script>
-  <script type="module" src="./js/app.js?v=15"></script>
+  <script type="module" src="./js/app.js?v=16"></script>
 </body>
 </html>
