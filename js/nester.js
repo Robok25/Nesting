@@ -4,6 +4,7 @@
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 60;
+const BAND = 0.6; // fracción de la altura de la pieza en la que se busca contacto
 
 export function bbox(p) {
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -183,9 +184,55 @@ function feasible(sh, v, x, y) {
 
 const before = (a, b) => a.y < b.y - EPS || (Math.abs(a.y - b.y) < EPS && a.x < b.x);
 
-// Posición más baja (y), luego más a la izquierda (x), que cumple las distancias.
+// Contacto perimetral exacto: longitud del contorno de la pieza que queda a distancia
+// de gap de otra pieza o de un borde útil de la lámina.
+function edgeSamples(poly, step) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (L <= 0) continue;
+    const n = Math.max(1, Math.ceil(L / step));
+    const seg = L / n;
+    for (let k = 0; k < n; k++) {
+      const t = (k + 0.5) / n;
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, seg]);
+    }
+  }
+  return out;
+}
+
+function contactScore(sh, v, x, y) {
+  const { W, H, margin, g } = sh.ctx;
+  const tol = 2.5 * g + 0.5;
+  const cand = translate(v.poly, x, y);
+  const bb = { minX: x, minY: y, maxX: x + v.bb.maxX, maxY: y + v.bb.maxY };
+  const near = nearItems(sh, bb, tol).map((idx) => sh.items[idx]);
+  const step = Math.max(3, Math.min(v.bb.maxX, v.bb.maxY) / 12);
+  let total = 0;
+  for (const [px, py, len] of edgeSamples(cand, step)) {
+    let touch = false;
+    if (px - margin <= tol || W - margin - px <= tol || py - margin <= tol || H - margin - py <= tol) touch = true;
+    if (!touch) {
+      for (const it of near) {
+        const b = it.bb;
+        if (px < b.minX - tol || px > b.maxX + tol || py < b.minY - tol || py > b.maxY + tol) continue;
+        const P = it.poly;
+        let d = Infinity;
+        for (let i = 0; i < P.length && d > tol; i++) d = Math.min(d, segDist([px, py], P[i], P[(i + 1) % P.length]));
+        if (d <= tol) { touch = true; break; }
+      }
+    }
+    if (touch) total += len;
+  }
+  return total;
+}
+
+// Entre varias posiciones factibles, elige la de mayor contacto perimetral.
+// En empate, la más baja y luego la más a la izquierda.
 function findPosition(sh, v) {
   const { W, H, margin, g } = sh.ctx;
+  const K = 40;
   const xs = new Set([margin]), ys = new Set([margin]);
   const refs = sh.items.length > RECENT ? sh.items.slice(-RECENT) : sh.items;
   for (const it of refs) {
@@ -196,10 +243,13 @@ function findPosition(sh, v) {
   const X = [...xs].filter((x) => x >= margin - EPS && x <= W - margin - v.bb.maxX + EPS).sort((a, b) => a - b);
   const Y = [...ys].filter((y) => y >= margin - EPS && y <= H - margin - v.bb.maxY + EPS).sort((a, b) => a - b);
 
-  let best = null;
+  const feas = [];
   outer: for (const y of Y) {
     for (const x of X) {
-      if (feasible(sh, v, x, y)) { best = { x, y }; break outer; }
+      if (feasible(sh, v, x, y)) {
+        feas.push({ x, y });
+        if (feas.length >= K) break outer;
+      }
     }
   }
 
@@ -218,9 +268,25 @@ function findPosition(sh, v) {
     }
   }
   vc.sort((p, q) => (p.y - q.y) || (p.x - q.x));
+  let nv = 0;
   for (const c of vc) {
-    if (best && !before(c, best)) break;
-    if (feasible(sh, v, c.x, c.y)) { best = { x: c.x, y: c.y }; break; }
+    if (feasible(sh, v, c.x, c.y)) {
+      feas.push(c);
+      if (++nv >= K) break;
+    }
+  }
+
+  let best = null;
+  if (feas.length) {
+    const minY = Math.min(...feas.map((c) => c.y));
+    const band = minY + v.bb.maxY * BAND;
+    for (let i = feas.length - 1; i >= 0; i--) if (feas[i].y > band) feas.splice(i, 1);
+  }
+  for (const c of feas) {
+    const sc = contactScore(sh, v, c.x, c.y);
+    if (!best || sc > best.score + 1e-9 || (Math.abs(sc - best.score) <= 1e-9 && before(c, best))) {
+      best = { x: c.x, y: c.y, score: sc };
+    }
   }
   return best;
 }
@@ -230,7 +296,7 @@ function bestPlacement(sh, inst) {
   for (const v of variantsFor(inst, sh.def)) {
     const pos = findPosition(sh, v);
     if (!pos) continue;
-    if (!best || before(pos, best.pos)) best = { pos, v };
+    if (!best || pos.score > best.pos.score + 1e-9 || (Math.abs(pos.score - best.pos.score) <= 1e-9 && before(pos, best.pos))) best = { pos, v };
   }
   if (!best) return null;
   const { x, y } = best.pos, v = best.v;
