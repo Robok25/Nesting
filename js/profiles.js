@@ -187,7 +187,7 @@ function renderProfiles() {
       const length = Number(cut.length) || 0;
       const row = el('tr');
       const nameInput = makeInput('text', cut.name, (v) => { cut.name = v; profileResult = null; }, 'Ej. Travesaño A');
-      const lengthInput = makeInput('number', cut.length, (v) => { cut.length = v; profileResult = null; }, 'Ej. 2.450');
+      const lengthInput = makeInput('number', fromMM(cut.length), (v) => { cut.length = v === null ? NaN : toMM(v); profileResult = null; }, 'Ej. 2.450');
       const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v === null ? null : Math.floor(v); profileResult = null; });
       qtyInput.min = '1';
       qtyInput.step = '1';
@@ -195,7 +195,7 @@ function renderProfiles() {
         el('td', {}, [nameInput]),
         el('td', {}, [lengthInput]),
         el('td', {}, [qtyInput]),
-        el('td', { className: 'p-total-cell', textContent: fmt(toMM(length * qty), 3) }),
+        el('td', { className: 'p-total-cell', textContent: fmt(cut.length * qty, 3) }),
         el('td', {}, [makeButton('×', 'p-icon-button', () => {
           p.cuts = p.cuts.filter((item) => item.id !== cut.id);
           profileResult = null;
@@ -211,7 +211,7 @@ function renderProfiles() {
 
     const footer = el('div', { className: 'p-profile-footer' }, [
       el('span', { textContent: 'Piezas capturadas: ' + p.cuts.reduce((sum, cut) => sum + (Number(cut.qty) > 0 ? Number(cut.qty) : 0), 0) }),
-      el('span', { textContent: 'Longitud neta solicitada: ' + fmt(p.cuts.reduce((sum, cut) => sum + toMM(Number(cut.length) || 0) * (Number(cut.qty) || 0), 0), 3) }),
+      el('span', { textContent: 'Longitud neta solicitada: ' + fmt(p.cuts.reduce((sum, cut) => sum + (Number(cut.length) || 0) * (Number(cut.qty) || 0), 0), 3) }),
     ]);
     card.append(footer);
     root.append(card);
@@ -247,7 +247,7 @@ function validateProfiles() {
       if (!String(cut.name || '').trim()) return 'Hay un corte sin identificación en ' + label + '.';
       if (!(cut.length > 0)) return 'Revisa la longitud de "' + cut.name + '" en ' + label + '.';
       if (!(Number.isInteger(cut.qty) && cut.qty > 0)) return 'La cantidad de "' + cut.name + '" debe ser un entero mayor que cero.';
-      if (toMM(cut.length) + p.kerf > p.stockLength - p.trimStart - p.trimEnd + 1e-7) {
+      if (cut.length + p.kerf > p.stockLength - p.trimStart - p.trimEnd + 1e-7) {
         return 'La pieza "' + cut.name + '" más el kerf no cabe en una barra comercial de ' + label + '.';
       }
     }
@@ -263,9 +263,9 @@ function optimizeProfile(p) {
     for (let i = 0; i < cut.qty; i++) {
       expanded.push({
         name: String(cut.name).trim(),
-        length: toMM(cut.length),
+        length: cut.length,
         kerf: p.kerf,
-        consumption: toMM(cut.length) + p.kerf,
+        consumption: cut.length + p.kerf,
       });
     }
   });
