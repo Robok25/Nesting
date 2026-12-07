@@ -319,7 +319,8 @@ export async function nestGroup({ pieces, defs, onProgress }) {
       instances.push({ name: pc.name, area: pc.area, outer: pc.outer, holes: pc.holes || [], cache: new Map() });
     }
   }
-  // Piezas grandes primero, sin importar el orden en que se subieron
+  // Piezas más grandes primero (por el espacio que ocupan en la caja), sin importar el orden de carga
+  // Orden por área real de la geometría (sin caja envolvente), de mayor a menor
   instances.sort((a, b) => b.area - a.area);
 
   const sheets = [];
