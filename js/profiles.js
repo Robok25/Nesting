@@ -15,6 +15,71 @@ const FAMILIES = [
   'Otro perfil',
 ];
 
+const MATERIAL_OPTIONS = [
+  'Acero al carbón',
+  'Acero galvanizado',
+  'Acero inoxidable 304',
+  'Acero inoxidable 316',
+  'Aluminio',
+];
+
+const SECTION_OPTIONS = {
+  'PTR cuadrado': [
+    '1/2" × 1/2" · cal. 18', '3/4" × 3/4" · cal. 18',
+    '1" × 1" · cal. 18', '1" × 1" · cal. 16', '1" × 1" · cal. 14',
+    '1 1/4" × 1 1/4" · cal. 14', '1 1/2" × 1 1/2" · cal. 16', '1 1/2" × 1 1/2" · cal. 14',
+    '2" × 2" · cal. 16', '2" × 2" · cal. 14', '2" × 2" · cal. 12', '2" × 2" · cal. 11',
+    '2 1/2" × 2 1/2" · cal. 14', '2 1/2" × 2 1/2" · cal. 12',
+    '3" × 3" · cal. 14', '3" × 3" · cal. 12',
+    '4" × 4" · cal. 14', '4" × 4" · cal. 12', '4" × 4" · cal. 11',
+  ],
+  'PTR rectangular': [
+    '1" × 1/2" · cal. 18', '1 1/2" × 1" · cal. 18', '1 1/2" × 1" · cal. 16',
+    '2" × 1" · cal. 18', '2" × 1" · cal. 16', '2" × 1" · cal. 14',
+    '2" × 1 1/2" · cal. 16', '2" × 1 1/2" · cal. 14',
+    '2" × 2 1/2" · cal. 14',
+    '3" × 1 1/2" · cal. 16', '3" × 1 1/2" · cal. 14', '3" × 1 1/2" · cal. 12',
+    '3" × 2" · cal. 14', '3" × 2" · cal. 12',
+    '4" × 2" · cal. 14', '4" × 2" · cal. 12', '4" × 2" · cal. 11',
+    '4" × 3" · cal. 14', '4" × 3" · cal. 12',
+    '6" × 2" · cal. 14', '6" × 2" · cal. 12',
+  ],
+  'Tubo redondo': [
+    'Ø 1/2" · cal. 18', 'Ø 3/4" · cal. 18', 'Ø 1" · cal. 18', 'Ø 1" · cal. 16',
+    'Ø 1 1/4" · cal. 18', 'Ø 1 1/2" · cal. 18', 'Ø 1 1/2" · cal. 16',
+    'Ø 2" · cal. 16', 'Ø 2" · cal. 14', 'Ø 2 1/2" · cal. 14',
+    'Ø 3" · cal. 14', 'Ø 4" · cal. 14',
+  ],
+  'Ángulo': [
+    '3/4" × 3/4" × 1/8"', '1" × 1" × 1/8"',
+    '1 1/4" × 1 1/4" × 1/8"', '1 1/2" × 1 1/2" × 1/8"',
+    '1 1/2" × 1 1/2" × 3/16"', '2" × 2" × 1/8"',
+    '2" × 2" × 3/16"', '2 1/2" × 2 1/2" × 1/4"',
+    '3" × 3" × 1/4"',
+  ],
+  'Solera': [
+    '1/8" × 1/2"', '1/8" × 3/4"', '1/8" × 1"', '1/8" × 1 1/2"', '1/8" × 2"',
+    '3/16" × 1"', '3/16" × 1 1/2"', '3/16" × 2"', '3/16" × 3"',
+    '1/4" × 1"', '1/4" × 1 1/2"', '1/4" × 2"', '1/4" × 3"', '1/4" × 4"',
+    '3/8" × 2"', '3/8" × 3"', '3/8" × 4"', '1/2" × 2"', '1/2" × 3"', '1/2" × 4"',
+  ],
+  'Redondo macizo': [
+    'Ø 3/8"', 'Ø 1/2"', 'Ø 5/8"', 'Ø 3/4"', 'Ø 7/8"',
+    'Ø 1"', 'Ø 1 1/4"', 'Ø 1 1/2"', 'Ø 1 3/4"', 'Ø 2"', 'Ø 2 1/2"',
+  ],
+  'Cuadrado macizo': [
+    '3/8" × 3/8"', '1/2" × 1/2"', '5/8" × 5/8"', '3/4" × 3/4"',
+    '7/8" × 7/8"', '1" × 1"', '1 1/4" × 1 1/4"', '1 1/2" × 1 1/2"', '2" × 2"',
+  ],
+  'Canal / perfil C': [
+    'Canal CPS 3"', 'Canal CPS 4"', 'Canal CPS 6"', 'Canal CPS 8"', 'Canal CPS 10"', 'Canal CPS 12"',
+    'Monten C 3" × 1 1/2" · cal. 16', 'Monten C 4" × 2" · cal. 16',
+    'Monten C 6" × 2" · cal. 14', 'Monten C 8" × 2 1/2" · cal. 14',
+    'Monten C 10" × 3" · cal. 12', 'Monten C 12" × 3 1/2" · cal. 12',
+  ],
+  'Otro perfil': [],
+};
+
 let profiles = [];
 let profileResult = null;
 let unitMode = 'm';
@@ -67,6 +132,35 @@ function makeSelect(value, options, action) {
   n.value = value;
   n.addEventListener('change', () => action(n.value));
   return n;
+}
+
+function makeCatalogControl(value, options, placeholder, customPlaceholder, action) {
+  const wrap = el('div', { className: 'p-catalog-control' });
+  const select = el('select', { className: 'p-catalog-select' });
+  select.append(el('option', { value: '', textContent: placeholder }));
+  options.forEach((option) => select.append(el('option', { value: option, textContent: option })));
+  select.append(el('option', { value: '__CUSTOM__', textContent: 'Otra medida / escribir...' }));
+
+  const isStandard = options.includes(value);
+  const isCustom = !isStandard && !!value;
+  const custom = makeInput('text', isCustom ? value : '', (next) => action(next.trim()), customPlaceholder);
+  custom.className = 'p-catalog-custom';
+  custom.hidden = !isCustom;
+
+  select.value = isStandard ? value : isCustom ? '__CUSTOM__' : '';
+  select.addEventListener('change', () => {
+    if (select.value === '__CUSTOM__') {
+      custom.hidden = false;
+      custom.focus();
+      action(custom.value.trim());
+    } else {
+      custom.hidden = true;
+      custom.value = '';
+      action(select.value);
+    }
+  });
+  wrap.append(select, custom);
+  return wrap;
 }
 
 function field(labelText, control, hint) {
@@ -129,10 +223,23 @@ function renderProfiles() {
     ]);
     card.append(header);
 
-    const config = el('div', { className: 'p-grid' });
-    const family = makeSelect(p.family, FAMILIES, (v) => { p.family = v; updateProfileHeading(p, header); invalidateProfiles(); });
-    const material = makeInput('text', p.material, (v) => { p.material = v; updateProfileHeading(p, header); invalidateProfiles(); }, 'Ej. Acero al carbón');
-    const section = makeInput('text', p.section, (v) => { p.section = v; updateProfileHeading(p, header); invalidateProfiles(); }, 'Ej. 2 × 2 × cal. 14');
+    const config = el('div', { className: 'p-grid p-grid-profile' });
+    const family = makeSelect(p.family, FAMILIES, (v) => {
+      p.family = v;
+      p.section = '';
+      invalidateProfiles();
+      renderProfiles();
+    });
+    const material = makeCatalogControl(p.material, MATERIAL_OPTIONS, 'Selecciona material...', 'Escribe el material', (v) => {
+      p.material = v;
+      updateProfileHeading(p, header);
+      invalidateProfiles();
+    });
+    const section = makeCatalogControl(p.section, SECTION_OPTIONS[p.family] || [], 'Selecciona sección comercial...', 'Escribe la medida y espesor', (v) => {
+      p.section = v;
+      updateProfileHeading(p, header);
+      invalidateProfiles();
+    });
     const stock = makeInput('number', fromMM(p.stockLength), (v) => { p.stockLength = v === null ? NaN : toMM(v); invalidateProfiles(); }, '6');
     const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); invalidateProfiles(); }, '0.003');
     const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); invalidateProfiles(); });
@@ -140,8 +247,8 @@ function renderProfiles() {
 
     config.append(
       field('Tipo de perfil', family),
-      field('Material', material),
-      field('Sección / medida comercial', section, 'Ej. PTR 2 × 2 × 1/8 in o ángulo 1½ × 1½ × ⅛ in'),
+      field('Material', material, 'Selecciona una opción comercial o escribe otro material.'),
+      field('Sección / medida comercial', section, 'Las opciones cambian según el tipo de perfil. Puedes registrar una medida especial.'),
       field('Longitud de barra comercial (' + unit() + ')', stock, 'Longitud inicial: 6 m'),
       field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Valor inicial editable: 3 mm. Se descuenta una pasada por pieza; confirma el ancho real de tu sierra.'),
       field('Despunta inicial (' + unit() + ')', trimStart, 'Longitud descartada total, incluyendo el kerf de esa operación'),
