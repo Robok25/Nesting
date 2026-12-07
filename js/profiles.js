@@ -23,7 +23,7 @@ const FAMILIES = [
 ];
 
 let profiles = [];
-let profileResult = null;
+let invalidateProfiles();
 let unitMode = 'm';
 let nextProfileId = 1;
 let nextCutId = 1;
@@ -128,7 +128,7 @@ function renderProfiles() {
       makeButton('Quitar perfil', 'p-button p-button-danger p-button-compact', () => {
         if (confirm('¿Quitar este perfil y todos sus cortes?')) {
           profiles = profiles.filter((item) => item.id !== p.id);
-          profileResult = null;
+          invalidateProfiles();
           renderProfiles();
           hideResults();
         }
@@ -140,10 +140,10 @@ function renderProfiles() {
     const family = makeSelect(p.family, FAMILIES, (v) => { p.family = v; updateProfileHeading(p, header); });
     const material = makeInput('text', p.material, (v) => { p.material = v; updateProfileHeading(p, header); }, 'Ej. Acero al carbón');
     const section = makeInput('text', p.section, (v) => { p.section = v; updateProfileHeading(p, header); }, 'Ej. 2 × 2 × cal. 14');
-    const stock = makeInput('number', fromMM(p.stockLength), (v) => { p.stockLength = v === null ? NaN : toMM(v); profileResult = null; }, '6');
-    const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); profileResult = null; }, '0.003');
-    const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); profileResult = null; });
-    const trimEnd = makeInput('number', fromMM(p.trimEnd), (v) => { p.trimEnd = v === null ? NaN : toMM(v); profileResult = null; });
+    const stock = makeInput('number', fromMM(p.stockLength), (v) => { p.stockLength = v === null ? NaN : toMM(v); invalidateProfiles(); }, '6');
+    const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); invalidateProfiles(); }, '0.003');
+    const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); invalidateProfiles(); });
+    const trimEnd = makeInput('number', fromMM(p.trimEnd), (v) => { p.trimEnd = v === null ? NaN : toMM(v); invalidateProfiles(); });
 
     config.append(
       field('Tipo de perfil', family),
@@ -163,7 +163,7 @@ function renderProfiles() {
       ]),
       makeButton('+ Agregar corte', 'p-button p-button-outline p-button-compact', () => {
         p.cuts.push(newCut());
-        profileResult = null;
+        invalidateProfiles();
         renderProfiles();
         hideResults();
       }),
@@ -186,9 +186,9 @@ function renderProfiles() {
       const qty = Number(cut.qty) || 0;
       const length = Number(cut.length) || 0;
       const row = el('tr');
-      const nameInput = makeInput('text', cut.name, (v) => { cut.name = v; profileResult = null; }, 'Ej. Travesaño A');
-      const lengthInput = makeInput('number', fromMM(cut.length), (v) => { cut.length = v === null ? NaN : toMM(v); profileResult = null; }, 'Ej. 2.450');
-      const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v === null ? null : Math.floor(v); profileResult = null; });
+      const nameInput = makeInput('text', cut.name, (v) => { cut.name = v; invalidateProfiles(); }, 'Ej. Travesaño A');
+      const lengthInput = makeInput('number', fromMM(cut.length), (v) => { cut.length = v === null ? NaN : toMM(v); invalidateProfiles(); }, 'Ej. 2.450');
+      const qtyInput = makeInput('number', cut.qty, (v) => { cut.qty = v === null ? null : Math.floor(v); invalidateProfiles(); });
       qtyInput.min = '1';
       qtyInput.step = '1';
       row.append(
@@ -198,7 +198,7 @@ function renderProfiles() {
         el('td', { className: 'p-total-cell', textContent: fmt(cut.length * qty, 3) }),
         el('td', {}, [makeButton('×', 'p-icon-button', () => {
           p.cuts = p.cuts.filter((item) => item.id !== cut.id);
-          profileResult = null;
+          invalidateProfiles();
           renderProfiles();
           hideResults();
         })])
@@ -226,6 +226,11 @@ function updateProfileHeading(profile, header) {
 function hideResults() {
   $p('profileResults').hidden = true;
   $p('profileResultsContent').replaceChildren();
+}
+
+function invalidateProfiles() {
+  profileResult = null;
+  hideResults();
 }
 
 function validateProfiles() {
@@ -558,7 +563,7 @@ function exportProfilePDF() {
 function resetProfiles() {
   if (!confirm('¿Crear un nuevo cálculo de perfiles? Se eliminarán los perfiles y resultados de esta sesión.')) return;
   profiles = [];
-  profileResult = null;
+  invalidateProfiles();
   nextProfileId = 1;
   nextCutId = 1;
   $p('profileProject').value = '';
@@ -580,7 +585,7 @@ $p('profileHome').addEventListener('click', () => {
 });
 $p('addProfile').addEventListener('click', () => {
   profiles.push(newProfile());
-  profileResult = null;
+  invalidateProfiles();
   renderProfiles();
   hideResults();
 });
