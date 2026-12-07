@@ -17,7 +17,7 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 
 1. En la pantalla inicial selecciona **Nesting de perfiles**.
 2. Captura el proyecto y la unidad de trabajo (m, mm o pulgadas).
-3. Agrega un tipo de perfil por cada combinación de familia, material, sección y longitud comercial.
+3. Agrega un tipo de perfil por cada combinación de familia, material, sección y longitud comercial. El material tiene opciones frecuentes y la lista de secciones se filtra según el tipo seleccionado; puedes escribir una opción personalizada.
 4. Define el largo de barra, kerf de sierra, despunte inicial/final y la lista de piezas con longitud y cantidad.
 5. Calcula para obtener las barras requeridas, el diagrama de cada barra, el sobrante, el aprovechamiento y el PDF.
 
