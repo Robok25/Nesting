@@ -241,6 +241,10 @@
     .p-card h2 { margin:0 0 14px; }
     #profileApp .p-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:18px 16px; align-items:start; }
     #profileApp .p-grid-project { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:900px; }
+    #profileApp .p-project-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px 18px; margin:0 0 16px; padding:12px 14px; border:1px solid var(--line); border-radius:12px; background:#f7fafd; }
+    #profileApp .p-project-meta-item { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    #profileApp .p-project-meta-item span { color:var(--muted); font-size:.76rem; font-weight:700; text-transform:uppercase; letter-spacing:.35px; }
+    #profileApp .p-project-meta-item strong { color:var(--navy); font-size:.9rem; font-weight:750; overflow-wrap:anywhere; }
     #profileApp .p-field { display:flex; flex-direction:column; align-items:stretch; gap:7px; min-width:0; color:var(--navy-2); font-size:.86rem; font-weight:700; }
     #profileApp .p-field > span { display:flex; align-items:flex-end; min-height:2.55em; line-height:1.25; letter-spacing:0; }
     #profileApp .p-field small { display:block; min-height:2.7em; color:var(--muted); font-size:.75rem; font-weight:500; line-height:1.35; }
@@ -435,6 +439,8 @@
       <h2>Datos del proyecto</h2>
       <div class="p-grid p-grid-project">
         <label class="p-field"><span>Nombre del proyecto</span><input id="profileProject" type="text" placeholder="Ej. Estructura transportadora"></label>
+        <label class="p-field"><span>Nombre del ensamble</span><input id="profileAssembly" type="text" placeholder="Ej. Bastidor principal"></label>
+        <label class="p-field"><span>Elaboró</span><input id="profilePreparedBy" type="text" placeholder="Nombre de quien elaboró"></label>
         <label class="p-field"><span>Unidades de captura</span><select id="profileUnits"><option value="m" selected>Metros (m)</option><option value="mm">Milímetros (mm)</option><option value="in">Pulgadas (in)</option></select></label>
       </div>
       <p class="p-note">Los perfiles se optimizan por separado según tipo, material, sección y longitud comercial. Las medidas se convierten internamente a milímetros; puedes cambiar la unidad de captura sin perder los datos.</p>
@@ -470,6 +476,6 @@
     });
   </script>
   <script type="module" src="./js/app.js?v=17"></script>
-  <script type="module" src="./js/profiles.js?v=2"></script>
+  <script type="module" src="./js/profiles.js?v=3"></script>
 </body>
 </html>
