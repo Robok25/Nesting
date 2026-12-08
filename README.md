@@ -16,7 +16,7 @@ Aplicación web para optimizar cortes de láminas a partir de archivos DXF y cor
 El segundo módulo realiza optimización de corte unidimensional para perfiles comerciales. Es independiente del lector DXF y del motor de nesting de láminas.
 
 1. En la pantalla inicial selecciona **Nesting de perfiles**.
-2. Captura el proyecto y la unidad de trabajo (m, mm o pulgadas).
+2. Captura el proyecto, el nombre del ensamble, quién elaboró el cálculo y la unidad de trabajo (m, mm o pulgadas). Estos datos también aparecen en el reporte PDF.
 3. Agrega un tipo de perfil por cada combinación de familia, material, sección y longitud comercial. El material tiene opciones frecuentes y la lista de secciones se filtra según el tipo seleccionado; puedes escribir una opción personalizada.
 4. Define el largo de barra, kerf de sierra, despunte inicial/final y la lista de piezas con longitud y cantidad.
 5. Calcula para obtener las barras requeridas, el diagrama de cada barra, el sobrante, el aprovechamiento y el PDF.
