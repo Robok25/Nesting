@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0066b3">
-  <title>Nesting de láminas</title>
+  <title>Nesting</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
   <style>
@@ -46,35 +46,207 @@
     .muted { color: var(--muted); margin: 4px 0 0; }
     .small { font-size: .9rem; color: var(--muted); margin: 6px 0 10px; line-height: 1.45; }
 
-    /* ---------- Pantalla inicial ---------- */
-    .home { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding-top: 24px; padding-bottom: 24px; }
-    .hero {
-      position: relative; overflow: hidden; border-radius: 24px; padding: 28px;
-      background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 60%, var(--blue-2) 100%);
-      color: #fff; box-shadow: var(--shadow);
+    /* ---------- Pantalla principal ---------- */
+    #homeScreen.home {
+      width:100%; max-width:none; min-height:100vh; margin:0 auto; padding:0 clamp(16px,3vw,48px) 22px;
+      display:flex; flex-direction:column; justify-content:flex-start; gap:0;
     }
-    .hero::after {
-      content: ""; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 260px;
-      border-radius: 50%; background: radial-gradient(circle, rgba(255,122,26,.85), rgba(255,77,0,0) 70%);
+    #homeScreen .home-topbar {
+      width:100%; max-width:1680px; min-height:88px; margin:0 auto; padding:12px 4px;
+      display:flex; align-items:center; justify-content:space-between; gap:20px;
+      border-bottom:3px solid var(--orange);
     }
-    .brand { display: flex; align-items: center; gap: 16px; position: relative; z-index: 1; }
-    .brand img { height: 72px; width: auto; background: #fff; border-radius: 14px; padding: 6px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
-    .hero h1 { color: #fff; font-size: 2rem; }
-    .hero .muted { color: rgba(255,255,255,.85); font-size: 1rem; }
-    .type-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
-    .type-card {
-      position: relative; display: flex; flex-direction: column; gap: 10px; text-align: left;
-      background: var(--card); color: var(--ink); border: 0; border-radius: var(--radius);
-      padding: 24px; box-shadow: var(--shadow); cursor: pointer; font: inherit; overflow: hidden;
-      transition: transform .18s ease, box-shadow .18s ease;
+    #homeScreen .home-brand { display:flex; align-items:center; gap:14px; min-width:0; }
+    #homeScreen .home-brand img {
+      display:block; width:66px; height:58px; object-fit:contain; padding:3px;
+      border-radius:10px; background:#fff;
     }
-    .type-card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: linear-gradient(90deg, var(--blue), var(--orange)); }
-    .type-card:not(.disabled):hover { transform: translateY(-4px); box-shadow: 0 18px 40px -14px rgba(0,102,179,.45); }
-    .type-card .type-title { font-size: 1.25rem; font-weight: 800; margin-top: 6px; }
-    .type-card .type-desc { font-size: .95rem; color: var(--muted); line-height: 1.5; }
-    .type-card.disabled { opacity: .75; cursor: default; filter: saturate(.6); }
-    .type-card.disabled::before { background: #b6c4d3; }
-    .badge { align-self: flex-start; background: linear-gradient(90deg, var(--orange), var(--orange-2)); color: #fff; font-size: .75rem; font-weight: 800; padding: 4px 11px; border-radius: 999px; letter-spacing: .3px; text-transform: uppercase; }
+    #homeScreen .home-brand-name {
+      color:var(--navy); font-size:clamp(1.65rem,2.2vw,2.15rem); line-height:1;
+      font-weight:950; letter-spacing:.055em;
+    }
+    #homeScreen .home-brand-divider { width:1px; height:43px; margin:0 7px 0 9px; background:#b8c8d8; }
+    #homeScreen .home-brand-tag { color:#405a78; font-size:.9rem; font-weight:850; letter-spacing:.075em; }
+    #homeScreen .home-topbar-note {
+      display:flex; align-items:center; gap:9px; color:#557087; font-size:.82rem; font-weight:700;
+    }
+    #homeScreen .home-topbar-note-mark {
+      display:inline-block; width:9px; height:9px; border-radius:50%; background:#1f9d68;
+      box-shadow:0 0 0 4px rgba(31,157,104,.12);
+    }
+    #homeScreen .home-hero {
+      position:relative; isolation:isolate; overflow:hidden; width:100%; max-width:1680px; min-height:258px;
+      margin:18px auto 0; padding:32px clamp(24px,3.5vw,58px);
+      display:grid; grid-template-columns:minmax(0,1.05fr) minmax(340px,.95fr); align-items:center; gap:18px;
+      border-radius:20px; color:#fff;
+      background:
+        linear-gradient(115deg,rgba(7,34,62,.98) 0%,rgba(9,57,96,.97) 55%,rgba(0,91,151,.94) 100%);
+      box-shadow:0 16px 34px -18px rgba(7,34,62,.55);
+    }
+    #homeScreen .home-hero::before {
+      content:""; position:absolute; inset:0; z-index:-1; opacity:.22;
+      background-image:linear-gradient(rgba(163,211,241,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(163,211,241,.18) 1px,transparent 1px);
+      background-size:30px 30px;
+      mask-image:linear-gradient(90deg,transparent 5%,#000 65%);
+    }
+    #homeScreen .home-hero::after {
+      content:""; position:absolute; z-index:-1; width:410px; height:410px; right:-125px; bottom:-260px;
+      border-radius:50%; background:radial-gradient(circle,rgba(255,122,26,.58),rgba(255,122,26,0) 70%);
+    }
+    #homeScreen .home-hero-copy { position:relative; z-index:2; max-width:760px; }
+    #homeScreen .home-eyebrow {
+      display:inline-flex; align-items:center; gap:8px; margin-bottom:12px; color:#b8d8f0;
+      font-size:.77rem; font-weight:850; letter-spacing:.12em; text-transform:uppercase;
+    }
+    #homeScreen .home-eyebrow::before { content:""; width:24px; height:2px; background:var(--orange); }
+    #homeScreen .home-hero h1 {
+      margin:0; max-width:780px; color:#fff; font-size:clamp(2.05rem,3.35vw,3.45rem);
+      font-weight:900; line-height:1.04; letter-spacing:-.035em;
+    }
+    #homeScreen .home-hero h1 span { color:#ff941f; }
+    #homeScreen .home-hero-copy p {
+      max-width:680px; margin:15px 0 0; color:rgba(240,247,255,.9);
+      font-size:clamp(.94rem,1.1vw,1.08rem); font-weight:550; line-height:1.5;
+    }
+    #homeScreen .home-hero-pills { display:flex; flex-wrap:wrap; gap:8px; margin-top:19px; }
+    #homeScreen .home-hero-pills span {
+      padding:6px 10px; border:1px solid rgba(199,225,246,.26); border-radius:999px;
+      background:rgba(255,255,255,.075); color:#e0effb; font-size:.73rem; font-weight:750;
+    }
+    #homeScreen .home-hero-art { width:100%; max-width:600px; justify-self:end; opacity:.98; }
+    #homeScreen .home-hero-art svg { display:block; width:100%; height:auto; overflow:visible; }
+    #homeScreen .home-select { width:100%; max-width:1680px; margin:36px auto 0; }
+    #homeScreen .home-section-heading { display:flex; align-items:center; gap:15px; margin-bottom:18px; }
+    #homeScreen .home-section-icon {
+      display:grid; place-items:center; flex:0 0 48px; width:48px; height:48px;
+      border:2px solid #234866; border-radius:10px; color:#173d5c; background:rgba(255,255,255,.52);
+    }
+    #homeScreen .home-section-icon svg { width:29px; height:29px; }
+    #homeScreen .home-section-heading h2 {
+      margin:0; color:var(--navy); font-size:clamp(1.45rem,2vw,2rem); font-weight:900; letter-spacing:-.025em;
+    }
+    #homeScreen .home-section-heading p { margin:3px 0 0; color:#405a78; font-size:.96rem; }
+    #homeScreen .type-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px; }
+    #homeScreen .type-card {
+      position:relative; display:flex; flex-direction:column; align-items:stretch; gap:0; min-width:0; min-height:310px;
+      padding:22px 24px 20px; overflow:hidden; text-align:left; font:inherit;
+      border:1px solid #d7e3ee; border-radius:17px; background:linear-gradient(145deg,#fff 0%,#fbfdff 100%);
+      color:var(--ink); box-shadow:0 9px 24px -16px rgba(11,31,51,.45),0 2px 7px rgba(11,31,51,.07);
+      cursor:pointer; transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease;
+    }
+    #homeScreen .type-card::before {
+      content:""; position:absolute; inset:0 auto 0 0; width:6px; background:var(--blue);
+    }
+    #homeScreen .type-card.profile-card::before { background:var(--orange); }
+    #homeScreen .type-card:not(.disabled):hover {
+      transform:translateY(-4px); border-color:#b7cde0;
+      box-shadow:0 18px 34px -18px rgba(0,75,130,.42),0 5px 12px rgba(11,31,51,.08);
+    }
+    #homeScreen .type-card:focus-visible { outline:3px solid rgba(11,143,224,.48); outline-offset:3px; }
+    #homeScreen .home-card-main {
+      display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,42%); align-items:center; gap:10px;
+      flex:1; min-height:168px;
+    }
+    #homeScreen .home-card-copy { min-width:0; position:relative; z-index:1; }
+    #homeScreen .home-card-title-row { display:flex; align-items:center; gap:13px; margin-bottom:15px; }
+    #homeScreen .home-card-icon {
+      display:grid; place-items:center; flex:0 0 55px; width:55px; height:55px;
+      border-radius:13px; color:var(--blue); background:#edf6fd;
+    }
+    #homeScreen .profile-card .home-card-icon { color:#f17614; background:#fff3e8; }
+    #homeScreen .home-card-icon svg { width:39px; height:39px; }
+    #homeScreen .type-card .type-title {
+      display:block; margin:0; color:var(--navy); font-size:clamp(1.12rem,1.45vw,1.48rem);
+      font-weight:900; line-height:1.14; letter-spacing:-.025em;
+    }
+    #homeScreen .home-card-kicker {
+      display:inline-block; margin-top:5px; color:#6b8093; font-size:.69rem; font-weight:850; letter-spacing:.08em; text-transform:uppercase;
+    }
+    #homeScreen .type-card .type-desc {
+      max-width:390px; margin:0; color:#425b73; font-size:.9rem; font-weight:520; line-height:1.52;
+    }
+    #homeScreen .home-card-art { width:100%; max-width:270px; justify-self:end; color:#6a8da9; }
+    #homeScreen .home-card-art svg { display:block; width:100%; height:auto; }
+    #homeScreen .home-card-features {
+      display:flex; flex-wrap:wrap; align-items:center; gap:9px 0; margin-top:18px; padding-top:15px;
+      border-top:1px solid #e3ebf2; color:#334e68;
+    }
+    #homeScreen .home-card-features span {
+      display:inline-flex; align-items:center; gap:7px; padding:0 12px; min-height:22px;
+      border-right:1px solid #c8d6e3; font-size:.76rem; font-weight:700; white-space:nowrap;
+    }
+    #homeScreen .home-card-features span:first-child { padding-left:0; }
+    #homeScreen .home-card-features span:last-child { border-right:0; }
+    #homeScreen .home-card-features b { color:var(--blue); font-size:1rem; }
+    #homeScreen .profile-card .home-card-features b { color:#e46c10; }
+    #homeScreen .home-card-cta {
+      display:inline-flex; align-items:center; gap:12px; align-self:flex-start; margin-top:16px; padding:10px 17px;
+      border-radius:9px; background:var(--blue); color:#fff; font-size:.86rem; font-weight:850;
+      box-shadow:0 7px 15px -10px rgba(0,102,179,.8);
+    }
+    #homeScreen .profile-card .home-card-cta { background:linear-gradient(90deg,#ed7414,#ff8b1b); box-shadow:0 7px 15px -10px rgba(226,105,12,.85); }
+    #homeScreen .home-card-cta svg { width:17px; height:17px; }
+    #homeScreen .home-footer {
+      display:flex; align-items:center; justify-content:space-between; gap:15px; width:100%; max-width:1680px;
+      margin:28px auto 0; padding:14px 18px 0; border-top:1px solid #b8cadd; color:#3d5872;
+      font-size:.82rem; font-weight:750;
+    }
+    #homeScreen .home-footer span { display:inline-flex; align-items:center; gap:9px; }
+    #homeScreen .home-footer-mark {
+      display:grid; place-items:center; width:27px; height:27px; border-radius:50%;
+      color:#fff; background:#1678c8; font-size:.9rem;
+    }
+    #homeScreen .home-footer .home-footer-local { color:#587087; font-weight:650; }
+    @media (max-width:1050px) {
+      #homeScreen .home-hero { grid-template-columns:minmax(0,1fr) minmax(260px,.8fr); padding:28px 30px; }
+      #homeScreen .home-card-main { grid-template-columns:minmax(0,1fr) minmax(110px,36%); }
+      #homeScreen .home-card-features span { padding:0 8px; font-size:.7rem; }
+    }
+    @media (max-width:760px) {
+      #homeScreen .home-topbar { min-height:76px; }
+      #homeScreen .home-topbar-note { display:none; }
+      #homeScreen .home-hero { display:block; min-height:250px; padding:28px 24px; }
+      #homeScreen .home-hero-art { position:absolute; right:-10px; bottom:-6px; width:58%; opacity:.22; }
+      #homeScreen .home-hero-copy { max-width:650px; }
+      #homeScreen .home-hero h1 { max-width:600px; }
+      #homeScreen .type-grid { grid-template-columns:1fr; gap:15px; }
+      #homeScreen .type-card { min-height:275px; }
+      #homeScreen .home-card-main { grid-template-columns:minmax(0,1fr) minmax(130px,36%); }
+      #homeScreen .home-select { margin-top:27px; }
+      #homeScreen .home-footer { margin-top:22px; }
+    }
+    @media (max-width:520px) {
+      #homeScreen.home { padding-left:13px; padding-right:13px; }
+      #homeScreen .home-brand { gap:9px; }
+      #homeScreen .home-brand img { width:54px; height:49px; }
+      #homeScreen .home-brand-name { font-size:1.45rem; }
+      #homeScreen .home-brand-divider { height:34px; margin-left:3px; margin-right:2px; }
+      #homeScreen .home-brand-tag { max-width:115px; font-size:.63rem; line-height:1.25; letter-spacing:.055em; }
+      #homeScreen .home-hero { min-height:245px; padding:25px 20px; }
+      #homeScreen .home-hero h1 { font-size:2.05rem; }
+      #homeScreen .home-hero-copy p { max-width:310px; font-size:.9rem; }
+      #homeScreen .home-hero-art { width:72%; right:-38px; bottom:-8px; opacity:.18; }
+      #homeScreen .home-section-heading { align-items:flex-start; gap:11px; }
+      #homeScreen .home-section-icon { flex-basis:40px; width:40px; height:40px; }
+      #homeScreen .home-section-heading h2 { font-size:1.35rem; }
+      #homeScreen .home-section-heading p { font-size:.82rem; }
+      #homeScreen .type-card { min-height:260px; padding:18px 18px 17px 20px; }
+      #homeScreen .home-card-main { grid-template-columns:minmax(0,1fr) 112px; gap:3px; min-height:150px; }
+      #homeScreen .home-card-title-row { gap:9px; margin-bottom:10px; }
+      #homeScreen .home-card-icon { flex-basis:43px; width:43px; height:43px; border-radius:10px; }
+      #homeScreen .home-card-icon svg { width:31px; height:31px; }
+      #homeScreen .type-card .type-title { font-size:1.08rem; }
+      #homeScreen .type-card .type-desc { font-size:.8rem; }
+      #homeScreen .home-card-art { width:115px; }
+      #homeScreen .home-card-features { gap:8px 0; margin-top:14px; padding-top:12px; }
+      #homeScreen .home-card-features span { padding:0 7px; font-size:.66rem; }
+      #homeScreen .home-card-cta { margin-top:13px; }
+      #homeScreen .home-footer { padding:12px 4px 0; font-size:.72rem; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      #homeScreen .type-card { transition:none; }
+      #homeScreen .type-card:not(.disabled):hover { transform:none; }
+    }
 
     /* ---------- Barra superior de la app ---------- */
     .appbar {
@@ -335,19 +507,158 @@
 </head>
 <body>
   <div id="homeScreen" class="home" hidden>
-    <section class="hero">
-      <header class="brand"><img src="./icons/logo.png" alt="Logo Nesting"><div><h1>Nesting</h1><p class="muted">Optimiza tus láminas y cotiza con precisión</p></div></header>
+    <header class="home-topbar">
+      <div class="home-brand">
+        <img src="./icons/logo.png" alt="Logo Nesting">
+        <strong class="home-brand-name">NESTING</strong>
+        <span class="home-brand-divider" aria-hidden="true"></span>
+        <span class="home-brand-tag">HERRAMIENTAS DE CORTE</span>
+      </div>
+      <div class="home-topbar-note"><span class="home-topbar-note-mark" aria-hidden="true"></span>Optimización para fabricación</div>
+    </header>
+
+    <section class="home-hero">
+      <div class="home-hero-copy">
+        <div class="home-eyebrow">Optimización de material</div>
+        <h1>Optimiza tus cortes.<br><span>Aprovecha mejor tu material.</span></h1>
+        <p>Herramientas de nesting para láminas y perfiles comerciales.</p>
+        <div class="home-hero-pills" aria-label="Capacidades principales">
+          <span>Distribución de piezas</span><span>Menos desperdicio</span><span>Reportes de fabricación</span>
+        </div>
+      </div>
+      <div class="home-hero-art" aria-hidden="true">
+        <svg viewBox="0 0 620 300" role="presentation" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="heroSheet" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#d9edf9" stop-opacity=".95"/>
+              <stop offset="1" stop-color="#6ca2c8" stop-opacity=".82"/>
+            </linearGradient>
+            <linearGradient id="heroSteel" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#e5f2fa"/>
+              <stop offset="1" stop-color="#6e8da7"/>
+            </linearGradient>
+          </defs>
+          <g transform="translate(22 34) rotate(-9 255 95)">
+            <path d="M56 42 368 4 556 89 242 133Z" fill="#0b1f33" opacity=".32" transform="translate(0 14)"/>
+            <path d="M56 42 368 4 556 89 242 133Z" fill="url(#heroSheet)" stroke="#e8f6ff" stroke-width="2"/>
+            <path d="M242 133 556 89 556 108 242 153Z" fill="#527b9b" stroke="#b9d9ed" stroke-width="1.5"/>
+            <path d="M56 42 242 133 242 153 56 62Z" fill="#789ab5" stroke="#b9d9ed" stroke-width="1.5"/>
+            <g fill="none" stroke="#2a648d" stroke-width="2.2">
+              <path d="m91 55 94-11 43 22-94 12Z"/>
+              <path d="m238 39 72-9 44 20-72 10Z"/>
+              <path d="m366 45 88-11 52 24-88 12Z"/>
+              <path d="m111 91 98-12 45 22-98 13Z"/>
+              <path d="m283 70 88-11 44 20-88 12Z"/>
+              <circle cx="151" cy="60" r="5"/><circle cx="314" cy="53" r="5"/>
+              <circle cx="405" cy="70" r="5"/><circle cx="179" cy="104" r="5"/>
+            </g>
+          </g>
+          <g transform="translate(355 166) rotate(-10)">
+            <path d="M0 10 168 -9 208 9 40 29Z" fill="#dcebf5" stroke="#f3f9fd" stroke-width="1.5"/>
+            <path d="M40 29 208 9 208 34 40 54Z" fill="#6687a3" stroke="#d2e4f0" stroke-width="1.5"/>
+            <path d="M0 10 40 29 40 54 0 35Z" fill="#8ca8bd" stroke="#d2e4f0" stroke-width="1.5"/>
+            <path d="M18 38 186 18 186 29 18 49Z" fill="#264d6b" opacity=".55"/>
+          </g>
+          <g transform="translate(400 225) rotate(-10)">
+            <path d="M0 0 146 -17 181 -1 35 16Z" fill="url(#heroSteel)" stroke="#f3f9fd" stroke-width="1.5"/>
+            <path d="M35 16 181 -1 181 11 35 28Z" fill="#5c7f9c" stroke="#c9deec" stroke-width="1.5"/>
+            <path d="M0 0 35 16 35 28 0 12Z" fill="#91abc0" stroke="#c9deec" stroke-width="1.5"/>
+          </g>
+          <path d="M22 264 586 264" stroke="#b7d8ed" stroke-opacity=".4" stroke-width="1.5" stroke-dasharray="5 7"/>
+          <g fill="#ff9a32"><circle cx="555" cy="39" r="4"/><circle cx="580" cy="55" r="2.5"/><circle cx="532" cy="65" r="2.5"/></g>
+        </svg>
+      </div>
     </section>
-    <div class="type-grid">
-      <button type="button" class="type-card" id="openSheets">
-        <span class="type-title">Nesting de láminas</span>
-        <span class="type-desc">Acomoda piezas DXF sobre láminas por material, calibre y medida. Calcula láminas, aprovechamiento, PDF y DXF del nesting.</span>
-      </button>
-      <button type="button" class="type-card" id="openProfiles">
-        <span class="type-title">Nesting de perfiles</span>
-        <span class="type-desc">Optimiza cortes de PTR, tubos, ángulos, soleras y otros perfiles comerciales. Calcula barras, kerf, despuntes y sobrantes.</span>
-      </button>
-    </div>
+
+    <section class="home-select">
+      <div class="home-section-heading">
+        <span class="home-section-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>
+          </svg>
+        </span>
+        <div><h2>Selecciona una herramienta</h2><p>Elige el módulo que deseas utilizar para optimizar tus cortes.</p></div>
+      </div>
+
+      <div class="type-grid">
+        <button type="button" class="type-card sheet-card" id="openSheets">
+          <div class="home-card-main">
+            <div class="home-card-copy">
+              <div class="home-card-title-row">
+                <span class="home-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M24 4 44 14 24 24 4 14 24 4Z"/><path d="m4 22 20 10 20-10v7L24 39 4 29v-7Z"/><path d="m4 34 20 10 20-10v5L24 49 4 39v-5Z" transform="translate(0 -3)"/>
+                  </svg>
+                </span>
+                <div><span class="type-title">Nesting de láminas</span><span class="home-card-kicker">Optimización 2D · DXF</span></div>
+              </div>
+              <p class="type-desc">Acomoda piezas DXF según material, calibre y dimensiones de lámina.</p>
+            </div>
+            <div class="home-card-art" aria-hidden="true">
+              <svg viewBox="0 0 300 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="m20 70 172-34 89 48-172 36L20 70Z" fill="#dceaf5" stroke="#6285a2" stroke-width="2"/>
+                <path d="m109 120 172-36v12l-172 36V120Z" fill="#7d9cb4" opacity=".8"/>
+                <g transform="translate(15 4) rotate(-10 150 88)" stroke="#2b6d9e" stroke-width="2.2">
+                  <path d="m43 73 58-12 27 17-58 12-27-17Z" fill="#f5fbff"/>
+                  <path d="m145 53 47-10 25 16-47 10-25-16Z" fill="#eef7fd"/>
+                  <path d="m78 112 50-10 25 16-50 10-25-16Z" fill="#fff"/>
+                  <path d="m175 98 63-13 27 16-63 13-27-16Z" fill="#edf6fc"/>
+                  <circle cx="79" cy="76" r="3.5" fill="#ff8a1c"/><circle cx="179" cy="60" r="3.5" fill="#ff8a1c"/>
+                </g>
+                <path d="m28 151 180-37" stroke="#9eb8cd" stroke-width="2" stroke-dasharray="5 6"/>
+              </svg>
+            </div>
+          </div>
+          <div class="home-card-features">
+            <span><b>▤</b>Archivos DXF</span><span><b>◩</b>Aprovechamiento</span><span><b>▧</b>PDF y DXF</span>
+          </div>
+          <div class="home-card-cta">Abrir módulo
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13M10 4l6 6-6 6"/></svg>
+          </div>
+        </button>
+
+        <button type="button" class="type-card profile-card" id="openProfiles">
+          <div class="home-card-main">
+            <div class="home-card-copy">
+              <div class="home-card-title-row">
+                <span class="home-card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M5 14 20 5l12 7v15l-15 9-12-7V14Z"/><path d="m20 5 0 16 12 6M5 14l15 7"/><path d="M24 17 39 8l6 4v15l-15 9-6-4V17Z"/><path d="m39 8 0 15"/>
+                  </svg>
+                </span>
+                <div><span class="type-title">Nesting de perfiles</span><span class="home-card-kicker">Corte lineal · Barras</span></div>
+              </div>
+              <p class="type-desc">Optimiza cortes de PTR, tubos, ángulos, soleras y barras comerciales.</p>
+            </div>
+            <div class="home-card-art" aria-hidden="true">
+              <svg viewBox="0 0 300 190" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <g stroke="#64839d" stroke-width="2">
+                  <path d="m33 43 135-19 33 17-135 20-33-18Z" fill="#dce8f1"/><path d="m66 61 135-20v18L66 81V61Z" fill="#8da9bd"/>
+                  <path d="m33 43 33 18v20L33 62V43Z" fill="#a9c0d1"/>
+                  <path d="m79 97 122-18 36 18-122 19-36-19Z" fill="#e3edf5"/><path d="m115 116 122-19v18l-122 19v-18Z" fill="#7895ac"/><path d="m79 97 36 19v18l-36-19V97Z" fill="#a9c0d1"/>
+                  <path d="m139 145 75-11 33 17-75 12-33-18Z" fill="#d9e6f0"/><path d="m172 163 75-12v13l-75 12v-13Z" fill="#7895ac"/>
+                </g>
+                <g stroke="#ff8b24" stroke-width="3">
+                  <path d="M248 45h25v25h-25z"/><path d="M254 51h13v13h-13z"/><circle cx="262" cy="109" r="15"/><circle cx="262" cy="109" r="7"/>
+                </g>
+                <path d="M28 177h245" stroke="#b1c5d5" stroke-width="2" stroke-dasharray="5 6"/>
+              </svg>
+            </div>
+          </div>
+          <div class="home-card-features">
+            <span><b>▥</b>Catálogos comerciales</span><span><b>⚙</b>Optimización de barras</span><span><b>▧</b>Reporte PDF</span>
+          </div>
+          <div class="home-card-cta">Abrir módulo
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h13M10 4l6 6-6 6"/></svg>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <footer class="home-footer">
+      <span><b class="home-footer-mark">✓</b>Optimización de material para fabricación</span>
+      <span class="home-footer-local">▣ Aplicación local</span>
+    </footer>
   </div>
 
   <div id="sheetApp" hidden>
