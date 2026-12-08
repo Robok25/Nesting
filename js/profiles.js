@@ -441,6 +441,19 @@ function renderResult() {
     return;
   }
 
+  const projectMeta = el('div', { className: 'p-project-meta' });
+  [
+    ['Proyecto', profileResult.project, 'profileResultProjectValue'],
+    ['Ensamble', profileResult.assembly, 'profileResultAssemblyValue'],
+    ['Elaboró', profileResult.preparedBy, 'profileResultPreparedValue'],
+  ].forEach(([label, value, id]) => {
+    projectMeta.append(el('div', { className: 'p-project-meta-item' }, [
+      el('span', { textContent: label }),
+      el('strong', { id: id, textContent: value || '—' }),
+    ]));
+  });
+  root.append(projectMeta);
+
   const totals = profileResult.groups.reduce((acc, group) => {
     acc.bars += group.bars.length;
     acc.pieces += group.pieces;
@@ -540,6 +553,8 @@ function calculateProfiles() {
   }
   profileResult = {
     project: ($p('profileProject').value || '').trim() || 'Proyecto sin nombre',
+    assembly: ($p('profileAssembly').value || '').trim(),
+    preparedBy: ($p('profilePreparedBy').value || '').trim(),
     date: new Date(),
     groups: profiles.map(optimizeProfile),
   };
@@ -587,6 +602,21 @@ function exportProfilePDF() {
   text(profileResult.project, left, 22, 9, 'normal', [220, 232, 243]);
   text('Generado: ' + profileResult.date.toLocaleString('es-MX'), 138, 22, 7, 'normal', [220, 232, 243]);
   y = 40;
+
+  const projectMetadata = [
+    ['Ensamble', profileResult.assembly],
+    ['Elaboró', profileResult.preparedBy],
+  ];
+  projectMetadata.forEach(([label, value]) => {
+    const lines = doc.splitTextToSize(label + ': ' + (value || 'No especificado'), right - left);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(45, 63, 79);
+    doc.text(lines, left, y);
+    y += lines.length * 4;
+  });
+  y += 3;
+  ensure(22);
 
   const totals = profileResult.groups.reduce((acc, group) => {
     acc.bars += group.bars.length;
@@ -670,6 +700,8 @@ function resetProfiles() {
   nextProfileId = 1;
   nextCutId = 1;
   $p('profileProject').value = '';
+  $p('profileAssembly').value = '';
+  $p('profilePreparedBy').value = '';
   hideResults();
   renderProfiles();
 }
@@ -701,7 +733,22 @@ $p('profileUnits').addEventListener('change', () => {
   if (profileResult) renderResult();
 });
 $p('profileProject').addEventListener('input', () => {
-  if (profileResult) profileResult.project = $p('profileProject').value.trim() || 'Proyecto sin nombre';
+  if (!profileResult) return;
+  profileResult.project = $p('profileProject').value.trim() || 'Proyecto sin nombre';
+  const value = $p('profileResultProjectValue');
+  if (value) value.textContent = profileResult.project;
+});
+$p('profileAssembly').addEventListener('input', () => {
+  if (!profileResult) return;
+  profileResult.assembly = $p('profileAssembly').value.trim();
+  const value = $p('profileResultAssemblyValue');
+  if (value) value.textContent = profileResult.assembly || '—';
+});
+$p('profilePreparedBy').addEventListener('input', () => {
+  if (!profileResult) return;
+  profileResult.preparedBy = $p('profilePreparedBy').value.trim();
+  const value = $p('profileResultPreparedValue');
+  if (value) value.textContent = profileResult.preparedBy || '—';
 });
 
 renderProfiles();
