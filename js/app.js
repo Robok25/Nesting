@@ -829,6 +829,90 @@ function clearAll(message) {
   showPanel('filesPanel');
 }
 
+// ---------- Capacidad de una lámina (nuevo) ----------
+// Calcula cuántas piezas caben en UNA sola lámina o retazo. No modifica el cálculo de láminas.
+async function calcCapacity() {
+  const num = (id) => parseFloat($(id).value);
+  const W = num('capW'), H = num('capH'), margin = num('capMargin'), gap = num('capGap');
+  const angles = $('capAngles').value.split(',').map(Number);
+  if (!(W > 0 && H > 0) || !(margin >= 0) || !(gap >= 0)) {
+    alert('Revisa el tamaño de la lámina, el margen y el gap.');
+    return;
+  }
+  const loaded = files.filter((f) => f.geom);
+  if (!loaded.length) {
+    alert('Primero carga los DXF en el paso 1.');
+    return;
+  }
+  // Cantidad tope por tipo: suficiente para llenar la lámina
+  const pieces = loaded.map((f) => ({
+    name: f.name,
+    outer: f.geom.outer,
+    holes: f.geom.holes || [],
+    area: f.geom.area,
+    qty: Math.min(200, Math.ceil((W * H) / Math.max(f.geom.area, 1)) + 1),
+  }));
+  $('capBtn').disabled = true;
+  try {
+    const def = { id: 'cap', W, H, margin, gap, angles };
+    const r = await nestGroup({
+      pieces,
+      defs: [def],
+      onProgress: (i, t) => (statusBox.textContent = `Calculando capacidad: ${i} de ${t}`),
+    });
+    const sh = r.sheets[0] || { def, items: [] };
+    renderCapacity(sh, loaded);
+  } finally {
+    $('capBtn').disabled = false;
+    statusBox.textContent = '';
+  }
+}
+
+function renderCapacity(sh, loaded) {
+  const out = $('capResults');
+  out.replaceChildren();
+  const { W, H } = sh.def;
+  const used = sh.items.reduce((a, it) => a + it.area, 0);
+  const pct = (used / (W * H)) * 100;
+  const counts = new Map();
+  sh.items.forEach((it, i) => {
+    it.displayNumber = i + 1;
+    counts.set(it.name, (counts.get(it.name) || 0) + 1);
+  });
+  out.append(
+    el('div', { className: 'big', textContent: `Caben ${sh.items.length} pieza(s) en esta lámina` }),
+    el('p', { className: 'small', textContent: `Aprovechamiento ${pct.toFixed(1)}% · Merma ${(100 - pct).toFixed(1)}% · Lámina ${W} × ${H} ${unitLabel()}` }),
+    el('p', { className: 'small', textContent: 'Si cargas varios tipos de pieza, el programa las acomoda de la más grande a la más chica; las cantidades son las que caben con ese orden.' })
+  );
+  const rowsData = loaded.map((f) => {
+    const n = counts.get(f.name) || 0;
+    return el('tr', {}, [
+      el('td', { textContent: f.name }),
+      el('td', { className: 'qty', textContent: String(n) }),
+      el('td', { textContent: Math.round(f.geom.area).toLocaleString('es-MX') }),
+    ]);
+  });
+  const table = el('table', { className: 'piece-table' }, [
+    el('thead', {}, [el('tr', {}, ['Pieza', 'Caben', 'Área por pieza'].map((t) => el('th', { textContent: t })))]),
+    el('tbody', {}, rowsData),
+    el('tfoot', {}, [el('tr', {}, [
+      el('td', { textContent: 'Total' }),
+      el('td', { className: 'qty', textContent: String(sh.items.length) }),
+      el('td', { textContent: '' }),
+    ])]),
+  ]);
+  if (sh.items.length) {
+    out.append(el('div', { className: 'result-sheet' }, [
+      el('div', { className: 'sheet-preview' }, [sheetSVG(sh)]),
+      el('div', { className: 'detail' }, [el('div', { className: 'tablewrap' }, [table])]),
+    ]));
+  } else {
+    out.append(el('p', { className: 'err', textContent: 'Ninguna pieza cabe en esta lámina con esas medidas.' }));
+  }
+}
+
+$('capBtn').addEventListener('click', calcCapacity);
+
 // ---------- Pantalla inicial ----------
 function showScreen(name) {
   $('homeScreen').hidden = name !== 'home';
