@@ -469,5 +469,46 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
     });
     if (!best || betterPlan(candidate, best)) best = candidate;
   }
+  const check = validateNestResult(best, pieces);
+  if (!check.ok) throw new Error('El plan no pasó la verificación geométrica: ' + check.issues.slice(0, 3).join('; '));
   return best;
+}
+
+// Comprobación independiente del plan antes de permitir usarlo en fabricación.
+// Devuelve un reporte legible si algo incumple dimensiones o separación.
+export function validateNestResult(plan, pieces) {
+  const issues = [];
+  const expected = new Map();
+  for (const p of pieces) expected.set(p.name, (expected.get(p.name) || 0) + p.qty);
+  const counted = new Map();
+  for (const name of plan.unplaced) counted.set(name, (counted.get(name) || 0) + 1);
+  for (let si = 0; si < plan.sheets.length; si++) {
+    const sh = plan.sheets[si];
+    const d = sh.def, gap = Math.max(d.gap, 0.01);
+    for (let i = 0; i < sh.items.length; i++) {
+      const a = sh.items[i];
+      counted.set(a.name, (counted.get(a.name) || 0) + 1);
+      const b = a.bb;
+      if (b.minX < d.margin - 1e-6 || b.minY < d.margin - 1e-6 ||
+          b.maxX > d.W - d.margin + 1e-6 ||
+          b.maxY > d.H - d.margin + 1e-6) {
+        issues.push('Pieza fuera de límites en lámina ' + (si + 1) + ': ' + a.name);
+      }
+      for (let j = i + 1; j < sh.items.length; j++) {
+        const other = sh.items[j];
+        if (rectGap(a.bb, other.bb) >= gap - 1e-6) continue;
+        if (polyDistance(a.poly, other.poly) < gap - 1e-6) {
+          issues.push('Separación insuficiente en lámina ' + (si + 1) +
+            ': ' + a.name + ' / ' + other.name);
+        }
+      }
+    }
+  }
+  for (const [name, qty] of expected) {
+    if ((counted.get(name) || 0) !== qty) issues.push('Cantidad incorrecta: ' + name);
+  }
+  for (const name of counted.keys()) {
+    if (!expected.has(name)) issues.push('Pieza no solicitada: ' + name);
+  }
+  return { ok: issues.length === 0, issues };
 }
