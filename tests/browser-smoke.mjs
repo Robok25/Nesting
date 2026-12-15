@@ -59,8 +59,35 @@ try {
   });
   await page.getByText(/retazo\(s\) importados/).waitFor();
   assert.equal(await page.locator('#defs .defcard').count(),2);
+  // Nueva interfaz: navegación izquierda, coherencia visual y responsive.
+  assert.equal(await page.locator('#workspaceSidebar').isVisible(),true);
+  assert.equal(await page.locator('#workspaceTopbar').isVisible(),true);
+  const theme=await page.locator('body').evaluate(node=>getComputedStyle(node).backgroundColor);
+  assert.equal(theme,'rgb(11, 21, 30)');
+  await page.locator('#workspaceSidebar [data-workspace="profiles"]').click();
+  assert.equal(await page.locator('#profileApp').isVisible(),true);
+  assert.equal(await page.locator('#sheetApp').isVisible(),false);
+  await page.locator('#workspaceSidebar [data-workspace="filesPanel"]').click();
+  assert.equal(await page.locator('#sheetApp').isVisible(),true);
+  assert.equal(await page.locator('#filesPanel').isVisible(),true);
+  await page.locator('#workspaceSidebar [data-workspace="home"]').click();
+  assert.equal(await page.locator('#homeScreen').isVisible(),true);
+  // Comprobar que el menú móvil no produce desbordamiento horizontal.
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await page.locator('#workspaceMenu').isVisible(),true);
+  await page.locator('#workspaceMenu').click();
+  assert.equal(await page.locator('#workspaceSidebar').isVisible(),true);
+  assert.equal(await page.locator('#workspaceMenu').getAttribute('aria-expanded'),'true');
+  await page.locator('#workspaceSidebar [data-workspace="profiles"]').click();
+  assert.equal(await page.locator('#profileApp').isVisible(),true);
+  assert.equal(await page.locator('#workspaceMenu').getAttribute('aria-expanded'),'false');
+  const width=await page.evaluate(()=>({
+    screen:document.documentElement.clientWidth,
+    content:document.documentElement.scrollWidth,
+  }));
+  assert.ok(width.content<=width.screen+2,'La interfaz móvil genera desplazamiento horizontal: '+JSON.stringify(width));
   assert.deepEqual(errors,[],'Errores de JavaScript en el navegador: '+errors.join('; '));
-  console.log('Browser smoke: OK (navegación, DXF y ambos módulos)');
+  console.log('Browser smoke: OK (cálculo DXF, navegación oscura y menú móvil)');
 } finally {
   await browser.close();
 }
