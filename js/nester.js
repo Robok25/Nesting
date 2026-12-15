@@ -6,6 +6,7 @@ import { betterNest, measureNest } from './nest-quality.js';
 import { compactPlan } from './compact-plan.js';
 import { contourContactPositions } from './contour-search.js';
 import { isConvex, convexNfpCandidates } from './nfp-convex.js';
+import { concaveNfpCandidates } from './nfp-concave.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -344,6 +345,10 @@ function findPosition(sh, v, policy = 'bottom-left') {
       if(isConvex(v.poly)&&isConvex(it.poly) &&
         v.poly.length*it.poly.length<=30000) {
         points.push(...convexNfpCandidates(it.poly,v.poly,g));
+      } else if (v.poly.length <= 24 && it.poly.length <= 24) {
+        // Contornos cóncavos simples: fronteras de la unión de sumas
+        // triangulares, filtradas por el verificador geométrico.
+        points.push(...concaveNfpCandidates(it.poly,v.poly,g,280));
       }
       for(const [x,y] of points){
         if(++extra>2700)break;
