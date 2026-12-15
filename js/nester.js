@@ -122,6 +122,7 @@ function newSheet(def) {
     grid: new Map(),
     cs,
     used: 0,
+    bounds: { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
     fail: new Set(), // piezas que ya no caben aquí (las láminas solo se llenan, nunca se vacían)
   };
 }
@@ -134,6 +135,10 @@ function addItem(sh, pl) {
   const idx = sh.items.length;
   sh.items.push(pl);
   sh.used += pl.area;
+  sh.bounds.minX = Math.min(sh.bounds.minX, pl.bb.minX);
+  sh.bounds.minY = Math.min(sh.bounds.minY, pl.bb.minY);
+  sh.bounds.maxX = Math.max(sh.bounds.maxX, pl.bb.maxX);
+  sh.bounds.maxY = Math.max(sh.bounds.maxY, pl.bb.maxY);
   const [i0, i1, j0, j1] = cellRange(pl.bb, sh.cs);
   for (let i = i0; i <= i1; i++) {
     for (let j = j0; j <= j1; j++) {
@@ -232,14 +237,10 @@ function contactScore(sh, v, x, y) {
 // compactas y reducir huecos fragmentados. La selección es determinista.
 // Las tres políticas prueban desde abajo, desde la izquierda y por envolvente.
 function compactMetrics(sh, v, x, y, policy) {
-  let maxX = x + v.bb.maxX, maxY = y + v.bb.maxY;
-  let minX = x, minY = y;
-  for (const it of sh.items) {
-    maxX = Math.max(maxX, it.bb.maxX);
-    maxY = Math.max(maxY, it.bb.maxY);
-    minX = Math.min(minX, it.bb.minX);
-    minY = Math.min(minY, it.bb.minY);
-  }
+  const maxX = Math.max(x + v.bb.maxX, sh.bounds.maxX);
+  const maxY = Math.max(y + v.bb.maxY, sh.bounds.maxY);
+  const minX = Math.min(x, sh.bounds.minX);
+  const minY = Math.min(y, sh.bounds.minY);
   const W = sh.ctx.W, H = sh.ctx.H;
   const nx = (maxX - sh.ctx.margin) / W;
   const ny = (maxY - sh.ctx.margin) / H;
