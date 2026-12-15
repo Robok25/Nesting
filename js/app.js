@@ -360,6 +360,7 @@ $('calc').addEventListener('click', async () => {
   result = null;
   $('finalize').disabled = true;
   $('exportDxf').disabled = true;
+  $('exportCutList').disabled = true;
   const nextResult = { sections: [], unplaced: [] };
   try {
     for (const [k, pcs] of groups) {
@@ -450,7 +451,16 @@ function renderResult() {
       const wastePct = Math.max(0, 100 - usePct);
       const occupiedW = Math.max(...sh.items.map(it => it.bb.maxX)) - Math.min(...sh.items.map(it => it.bb.minX));
       const occupiedH = Math.max(...sh.items.map(it => it.bb.maxY)) - Math.min(...sh.items.map(it => it.bb.minY));
-      const heading = el('p', { className: 'small metric', textContent: `Lámina ${i + 1} de ${r.sheets.length} · ${sh.items.length} piezas · Uso ${usePct.toFixed(1)}% · Merma ${wastePct.toFixed(1)}% · Bloque ocupado ${occupiedW.toFixed(1)} × ${occupiedH.toFixed(1)} ${unitLabel()}` });
+      const possibleRetazos=freeRectangles(sh)
+        .filter(r=>r.w>=Math.max(sh.def.gap*2,sh.def.W*0.08) &&
+                    r.h>=Math.max(sh.def.gap*2,sh.def.H*0.08))
+        .sort((a,b)=>b.w*b.h-a.w*a.h);
+      const principal=possibleRetazos[0];
+      const retazoText=principal
+        ? ` · Zona rectangular libre aprox. ${principal.w.toFixed(2)} × ${principal.h.toFixed(2)} ${unitLabel()}`
+        : ' · Sin retazo rectangular grande detectado';
+      const heading = el('p', { className: 'small metric', textContent:
+        `Lámina ${i + 1} de ${r.sheets.length} · ${sh.items.length} piezas · Uso neto ${usePct.toFixed(1)}% · Sin usar ${wastePct.toFixed(1)}% · Bloque ocupado ${occupiedW.toFixed(1)} × ${occupiedH.toFixed(1)} ${unitLabel()}`+retazoText });
       sh.items.forEach((it, index) => { it.displayNumber = index + 1; });
       // Agrupa por pieza: número de item y cantidad en esta lámina
       const groups = new Map();
