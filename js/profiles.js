@@ -473,7 +473,7 @@ function renderResult() {
     root.append(section);
   });
 
-  root.append(el('p', { className: 'p-method-note', textContent: 'Método: Best Fit Decreasing (BFD). Los cortes se ordenan de mayor a menor y se asignan a la barra abierta que deja el menor sobrante posible. Es una solución heurística; puede existir otra combinación con menos barras. Verifica el plan con las condiciones reales de tu sierra antes de fabricar.' }));
+  root.append(el('p', { className: 'p-method-note', textContent: 'Método: Best Fit Decreasing (BFD) y búsqueda adicional acotada en lotes pequeños. El programa busca reducir las barras necesarias, pero no garantiza el óptimo absoluto. Confirma el kerf y los despuntes reales de tu sierra antes de fabricar.' }));
   $p('profileResults').hidden = false;
 }
 
