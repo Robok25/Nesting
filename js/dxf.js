@@ -81,20 +81,18 @@ export function parseDXF(text) {
 
     // POLYLINE/VERTEX/SEQEND es la representación clásica de polilíneas DXF.
     if (e.type === 'POLYLINE') {
-      const pts = [];
+      const pts = [], bulges=[];
       let j = i + 1;
       while (j < ents.length && ents[j].type === 'VERTEX') {
-        if (Math.abs(num(ents[j].data, 42)) > 1e-12) {
-          throw new Error('DXF con arcos bulge en POLYLINE: convierte los arcos a entidades ARC antes de importar.');
-        }
         pts.push([num(ents[j].data, 10), num(ents[j].data, 20)]);
+        bulges.push(num(ents[j].data, 42));
         j++;
       }
       if (j < ents.length && ents[j].type === 'SEQEND') i = j;
       else i = j - 1;
       if (pts.length > 2) {
         const isClosed = (num(e.data, 70) & 1) === 1;
-        (isClosed ? closed : open).push(pts);
+        (isClosed ? closed : open).push(expandBulges(pts,bulges,isClosed));
       }
       continue;
     }
@@ -154,20 +152,52 @@ function validateLoop(points) {
   }
 }
 
+// Convierte bulge = tan(ángulo incluido/4) en puntos sobre su arco circular.
+// Mantiene los vértices originales y la dirección del contorno.
+// El bulge pertenece al segmento que comienza en ese vértice.
+function expandBulges(vertices, bulges, closed) {
+  const out=[];
+  const edges=closed?vertices.length:vertices.length-1;
+  for(let i=0;i<edges;i++){
+    const a=vertices[i],b=vertices[(i+1)%vertices.length];
+    const bulge=bulges[i]||0;
+    if(!Number.isFinite(bulge))throw new Error('Bulge DXF inválido.');
+    out.push(a);
+    if(Math.abs(bulge)<1e-12)continue;
+    const dx=b[0]-a[0],dy=b[1]-a[1],c=Math.hypot(dx,dy);
+    if(c<1e-12)throw new Error('Arco DXF de cuerda nula.');
+    const theta=4*Math.atan(bulge);
+    const radius=Math.abs(c/(2*Math.sin(theta/2)));
+    const h=c/(2*Math.tan(theta/2));
+    const cx=(a[0]+b[0])/2-dy/c*h;
+    const cy=(a[1]+b[1])/2+dx/c*h;
+    const start=Math.atan2(a[1]-cy,a[0]-cx);
+    const tol=Math.min(CHORD_TOL,radius/4);
+    const step=2*Math.acos(Math.max(-1,Math.min(1,1-tol/radius)));
+    const n=Math.max(2,Math.ceil(Math.abs(theta)/step));
+    if(n>MAX_ARC_SEGMENTS)throw new Error('Bulge demasiado extenso para aproximar.');
+    for(let k=1;k<n;k++){
+      const a0=start+theta*k/n;
+      out.push([cx+radius*Math.cos(a0),cy+radius*Math.sin(a0)]);
+    }
+  }
+  if(!closed&&vertices.length)out.push(vertices[vertices.length-1]);
+  return out;
+}
+
 function toPath({ type, data: d }) {
   switch (type) {
     case 'LINE':
       return { pts: [[num(d, 10), num(d, 20)], [num(d, 11), num(d, 21)]], closed: false };
     case 'LWPOLYLINE': {
-      const pts = [];
+      const pts = [],bulges=[];
       for (const p of d) {
-        if (p.c === 42 && Math.abs(parseFloat(p.v)) > 1e-12) {
-          throw new Error('DXF con arcos bulge en LWPOLYLINE: convierte los arcos a entidades ARC antes de importar.');
-        }
-        if (p.c === 10) pts.push([parseFloat(p.v), 0]);
+        if (p.c === 10) { pts.push([parseFloat(p.v), 0]);bulges.push(0); }
         else if (p.c === 20 && pts.length) pts[pts.length - 1][1] = parseFloat(p.v);
+        else if (p.c === 42 && bulges.length) bulges[bulges.length-1]=parseFloat(p.v);
       }
-      return pts.length > 1 ? { pts, closed: (num(d, 70) & 1) === 1 } : null;
+      const closed=(num(d,70)&1)===1;
+      return pts.length>1 ? { pts:expandBulges(pts,bulges,closed), closed } : null;
     }
     case 'CIRCLE':
       return { pts: arcPts(num(d, 10), num(d, 20), num(d, 40), 0, 360), closed: true };
