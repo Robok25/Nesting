@@ -63,8 +63,12 @@ test('lee una polilínea DXF cerrada y calcula área', () => {
   assert.equal(geom.holes.length, 0);
 });
 
-test('rechaza arcos bulge sin interpolación para evitar cortes equivocados', () => {
-  assert.throws(() => parseDXF(dxf(rectangle(30, 20), 0.5)), /bulge/);
+test('interpola bulge circular sin perder contorno ni área', () => {
+  const arc=parseDXF(dxf(rectangle(30, 20), 0.5));
+  assert.ok(arc.outer.length>4);
+  assert.ok(Number.isFinite(arc.area)&&arc.area>600);
+  const flat=parseDXF(dxf(rectangle(30, 20), 0));
+  assert.ok(Math.abs(flat.area-600)<1e-7);
 });
 
 test('rechaza contornos DXF autointersecados', () => {
@@ -339,4 +343,40 @@ test('rectángulos libres no invaden contornos ni márgenes',()=>{
       assert.equal(intersects,false);
     }
   }
+});
+
+test('perfiles: clasifica retazos recuperables sin alterar el balance de material',()=>{
+  const r=optimizeProfile({
+    family:'PTR rectangular',material:'Acero al carbón',section:'2x1',
+    stockLength:6000,kerf:3,trimStart:10,trimEnd:10,minReusable:700,
+    cuts:[{name:'Travesaño',length:2000,qty:4}],
+  });
+  assert.equal(r.pieces,4);
+  assert.ok(Math.abs(r.reusableRemnant+r.shortRemnant-r.remnant)<1e-6);
+  assert.equal(r.minimumReusable,700);
+  assert.equal(r.reusableBars,r.bars.filter(b=>b.remaining>=700).length);
+});
+
+test('perfiles: longitudes comerciales alternativas reducen desperdicio frente a barras cortas',()=>{
+  const p={
+    family:'Solera',section:'3/16 x 2',material:'A36',
+    stockLength:1000,stockLengths:[2000],kerf:0,trimStart:0,trimEnd:0,minReusable:300,
+    cuts:[{name:'Largo',length:900,qty:2}],
+  };
+  const result=optimizeProfile(p);
+  assert.equal(result.pieces,2);
+  assert.equal(result.bars.length,1);
+  assert.equal(result.bars[0].stockLength,2000);
+  assert.equal(result.gross,2000);
+  assert.equal(result.remnant,200);
+  assert.ok(Math.abs(result.net+result.kerf+result.trims+result.remnant-result.gross)<1e-8);
+});
+test('perfiles: combinaciones de longitudes conservan piezas y balance',()=>{
+  const p={family:'PTR',section:'2x2',material:'A36',
+    stockLength:6000,stockLengths:[3000,12000],kerf:3,trimStart:15,trimEnd:15,
+    cuts:[{name:'A',length:2900,qty:4},{name:'B',length:1500,qty:5}]};
+  const r=optimizeProfile(p);
+  assert.equal(r.pieces,9);
+  assert.equal(r.bars.flatMap(b=>b.items).length,9);
+  assert.ok(Math.abs(r.net+r.kerf+r.trims+r.remnant-r.gross)<1e-6);
 });

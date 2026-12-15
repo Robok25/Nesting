@@ -1,7 +1,16 @@
+import { optimizeMultipleStocks } from './profile-multi-stock.js';
 // Optimizador 1D sin dependencias de la interfaz.
 // BFD como solución inicial; para lotes pequeños realiza una búsqueda
 // acotada para intentar reducir el número de barras.
 export function optimizeProfile(p) {
+  if (Array.isArray(p.stockLengths) && p.stockLengths.some(v=>Number.isFinite(v)&&v>0&&Math.abs(v-p.stockLength)>1e-7)) {
+    const original=optimizeProfile({...p,stockLengths:[]});
+    const mixed=optimizeMultipleStocks(p);
+    // Nunca entregar una compra más grande que la solución anterior.
+    return mixed.gross<original.gross-1e-7 ||
+      (Math.abs(mixed.gross-original.gross)<1e-7&&mixed.bars.length<original.bars.length)
+      ? mixed : original;
+  }
   const expanded = [];
   for (const cut of p.cuts) {
     for (let i = 0; i < cut.qty; i++) {
@@ -99,7 +108,12 @@ export function optimizeProfile(p) {
   const trims = bars.length * (p.trimStart + p.trimEnd);
   const gross = bars.length * p.stockLength;
   const remnant = bars.reduce((sum, bar) => sum + bar.remaining, 0);
+  const minimumReusable=Number.isFinite(p.minReusable)&&p.minReusable>=0?p.minReusable:300;
+  const reusableBars=bars.filter(bar=>bar.remaining>=minimumReusable&&bar.remaining>0);
+  const reusableRemnant=reusableBars.reduce((sum,bar)=>sum+bar.remaining,0);
   return {
+    minimumReusable,reusableBars:reusableBars.length,
+    reusableRemnant,shortRemnant:remnant-reusableRemnant,
     profile: {
       family: p.family, material: p.material, section: p.section,
       stockLength: p.stockLength, kerf: p.kerf,

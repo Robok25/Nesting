@@ -182,9 +182,11 @@ function newProfile() {
     material: 'Acero al carbón',
     section: '',
     stockLength: 6000,
+    stockLengths: [],
     kerf: 3,
     trimStart: 0,
     trimEnd: 0,
+    minReusable: 300,
     cuts: [newCut()],
   };
 }
@@ -242,18 +244,26 @@ function renderProfiles() {
       invalidateProfiles();
     });
     const stock = makeInput('number', fromMM(p.stockLength), (v) => { p.stockLength = v === null ? NaN : toMM(v); invalidateProfiles(); }, '6');
+    const otherStocks=makeInput('text',(p.stockLengths||[]).map(n=>String(Number(fromMM(n).toFixed(5)))).join('; '),(v)=>{
+      const raw=String(v||'').split(';').map(s=>s.trim()).filter(Boolean);
+      p.stockLengths=raw.map(s=>Number(s)*factor());
+      invalidateProfiles();
+    },'Ej. 6; 12');
     const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); invalidateProfiles(); }, '0.003');
     const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); invalidateProfiles(); });
     const trimEnd = makeInput('number', fromMM(p.trimEnd), (v) => { p.trimEnd = v === null ? NaN : toMM(v); invalidateProfiles(); });
+    const minReusable = makeInput('number', fromMM(p.minReusable ?? 300), (v) => { p.minReusable = v === null ? NaN : toMM(v); invalidateProfiles(); });
 
     config.append(
       field('Tipo de perfil', family),
       field('Material', material, 'Selecciona una opción comercial o escribe otro material.'),
       field('Sección / medida comercial', section, 'Las opciones cambian según el tipo de perfil. Puedes registrar una medida especial.'),
       field('Longitud de barra comercial (' + unit() + ')', stock, 'Longitud inicial: 6 m'),
+      field('Otras longitudes disponibles (' + unit() + ')', otherStocks, 'Opcional. Separa las medidas con punto y coma (;). Se comparan opciones por material total comprado.'),
       field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Valor inicial editable: 3 mm. Se descuenta una pasada por pieza; confirma el ancho real de tu sierra.'),
       field('Despunta inicial (' + unit() + ')', trimStart, 'Longitud descartada total, incluyendo el kerf de esa operación'),
-      field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación')
+      field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación'),
+      field('Retazo recuperable desde (' + unit() + ')', minReusable, 'El sobrante más corto se reporta separado; no cambia el número de barras.')
     );
     card.append(config);
 
@@ -344,7 +354,9 @@ function validateProfiles() {
     if (!p.family || !String(p.material || '').trim() || !String(p.section || '').trim()) {
       return 'Completa tipo, material y sección del ' + label + '.';
     }
-    if (!(p.stockLength > 0) || !(p.kerf >= 0) || !(p.trimStart >= 0) || !(p.trimEnd >= 0)) {
+    if (!(p.stockLength > 0) || !(p.kerf >= 0) || !(p.trimStart >= 0) || !(p.trimEnd >= 0) || !(p.minReusable >= 0) ||
+        !Array.isArray(p.stockLengths||[]) || (p.stockLengths||[]).length>12 ||
+        (p.stockLengths||[]).some(v=>!Number.isFinite(v)||v<=p.trimStart+p.trimEnd)) {
       return 'Revisa longitud comercial, kerf y despuntes de ' + label + '.';
     }
     if (p.stockLength <= p.trimStart + p.trimEnd) {
@@ -355,7 +367,7 @@ function validateProfiles() {
       if (!String(cut.name || '').trim()) return 'Hay un corte sin identificación en ' + label + '.';
       if (!(cut.length > 0)) return 'Revisa la longitud de "' + cut.name + '" en ' + label + '.';
       if (!(Number.isInteger(cut.qty) && cut.qty > 0)) return 'La cantidad de "' + cut.name + '" debe ser un entero mayor que cero.';
-      if (cut.length + p.kerf > p.stockLength - p.trimStart - p.trimEnd + 1e-7) {
+      if (cut.length + p.kerf > Math.max(p.stockLength,...(p.stockLengths||[])) - p.trimStart - p.trimEnd + 1e-7) {
         return 'La pieza "' + cut.name + '" más el kerf no cabe en una barra comercial de ' + label + '.';
       }
     }
@@ -417,6 +429,7 @@ function renderResult() {
       el('strong', { textContent: 'Balance de material' }),
       el('p', { textContent: 'Compra: ' + fmt(totals.gross, 3) + ' · Piezas: ' + fmt(totals.net, 3) }),
       el('p', { textContent: 'Kerf: ' + fmt(totals.kerf, 3) + ' · Despuntes: ' + fmt(totals.trims, 3) + ' · Sobrante: ' + fmt(totals.remnant, 3) }),
+      el('p', { textContent: 'Retazo potencialmente reutilizable: ' + fmt(profileResult.groups.reduce((v,g)=>v+g.reusableRemnant,0),3) + ' · Retazo corto: ' + fmt(profileResult.groups.reduce((v,g)=>v+g.shortRemnant,0),3) }),
     ]),
     el('small', { textContent: 'El aprovechamiento se calcula con longitud neta de piezas / longitud comercial comprada. El sobrante final se muestra por separado; no se clasifica automáticamente como chatarra.' })
   );
@@ -436,7 +449,7 @@ function renderResult() {
       const card = el('div', { className: 'p-bar-card' });
       card.append(el('div', { className: 'p-bar-heading' }, [
         el('strong', { textContent: 'Barra ' + bar.index }),
-        el('span', { textContent: 'Piezas: ' + bar.items.length + ' · Sobrante: ' + fmt(bar.remaining) }),
+        el('span', { textContent: 'Barra: ' + fmt(bar.stockLength||group.profile.stockLength) + ' · Piezas: ' + bar.items.length + ' · Sobrante: ' + fmt(bar.remaining) }),
       ]));
       const track = el('div', { className: 'p-bar-track', title: 'Distribución proporcional de la barra' });
       const addSegment = (className, grow, title, label) => {
@@ -467,6 +480,7 @@ function renderResult() {
       el('span', { textContent: 'Merma de sierra: ' + fmt(group.kerf) }),
       el('span', { textContent: 'Despuntes: ' + fmt(group.trims) }),
       el('span', { textContent: 'Sobrante: ' + fmt(group.remnant) }),
+      el('span', { textContent: 'Recuperable (≥ ' + fmt(group.minimumReusable) + '): ' + fmt(group.reusableRemnant) }),
       el('span', { textContent: 'Uso de barra: ' + group.utilization.toFixed(1) + '%' }),
     ]);
     section.append(groupStats);
@@ -638,6 +652,71 @@ function resetProfiles() {
   renderProfiles();
 }
 
+// Guardado explícito del módulo Perfiles: medidas internas SIEMPRE en mm.
+function profileSave() {
+  const documentData={
+    format:'nesting-profile-project',version:1,unit:unitMode,
+    meta:{project:$p('profileProject').value,assembly:$p('profileAssembly').value,
+      preparedBy:$p('profilePreparedBy').value},profiles,
+  };
+  const blob=new Blob([JSON.stringify(documentData,null,2)],{type:'application/json'});
+  const link=document.createElement('a'),url=URL.createObjectURL(blob);
+  link.href=url;
+  link.download=(documentData.meta.project||'Nesting_Perfiles')
+    .replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,70)+'.perfiles.json';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $p('profileProjectStatus').textContent='Proyecto editable guardado.';
+}
+function checkProfileProject(data) {
+  if(!data||data.format!=='nesting-profile-project'||data.version!==1||
+     !['m','mm','in'].includes(data.unit)||!Array.isArray(data.profiles)||
+     data.profiles.length>200)throw new Error('Archivo de proyecto incompatible.');
+  return data.profiles.map((p,i)=>{
+    if(!p||!Array.isArray(p.cuts)||p.cuts.length>5000)
+      throw new Error('Lista de cortes inválida.');
+    const numbers=[p.stockLength,p.kerf,p.trimStart,p.trimEnd,p.minReusable??300,...(p.stockLengths||[])];
+    if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||
+       p.stockLength<=p.trimStart+p.trimEnd)
+      throw new Error('Longitudes de barra inválidas.');
+    return {id:i+1,family:String(p.family||'').slice(0,120),
+      material:String(p.material||'').slice(0,120),
+      section:String(p.section||'').slice(0,150),
+      stockLength:p.stockLength,stockLengths:(p.stockLengths||[]).slice(),kerf:p.kerf,
+      trimStart:p.trimStart,trimEnd:p.trimEnd,minReusable:p.minReusable??300,
+      cuts:p.cuts.map((c,j)=>{
+        if(typeof c.length!=='number'||!Number.isFinite(c.length)||
+           c.length<=0||!Number.isSafeInteger(c.qty)||c.qty<1||c.qty>100000)
+          throw new Error('Cortes inválidos.');
+        return {id:j+1,name:String(c.name||'').slice(0,150),
+          length:c.length,qty:c.qty};
+      })};
+  });
+}
+$p('saveProfileProject').addEventListener('click',profileSave);
+$p('loadProfileProject').addEventListener('click',()=>$p('profileProjectFile').click());
+$p('profileProjectFile').addEventListener('change',async(e)=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file)return;
+  if(file.size>10*1024*1024) {
+    $p('profileProjectStatus').textContent='Archivo mayor a 10 MB.';return;
+  }
+  try{
+    const data=JSON.parse(await file.text());
+    const restored=checkProfileProject(data);
+    if(profiles.length&&!confirm('¿Reemplazar los perfiles actuales? Puedes guardarlos primero.'))return;
+    profiles=restored;
+    unitMode=data.unit;
+    nextProfileId=profiles.length+1;
+    nextCutId=Math.max(1,...profiles.flatMap(p=>p.cuts.map(c=>c.id)))+1;
+    $p('profileUnits').value=unitMode;
+    $p('profileProject').value=String(data.meta?.project||'').slice(0,250);
+    $p('profileAssembly').value=String(data.meta?.assembly||'').slice(0,250);
+    $p('profilePreparedBy').value=String(data.meta?.preparedBy||'').slice(0,250);
+    invalidateProfiles();renderProfiles();
+    $p('profileProjectStatus').textContent='Proyecto restaurado. Recalcula para generar el reporte.';
+  }catch(err){$p('profileProjectStatus').textContent='No se pudo abrir: '+err.message;}
+});
 $p('openProfiles').addEventListener('click', () => {
   $p('homeScreen').hidden = true;
   $p('sheetApp').hidden = true;

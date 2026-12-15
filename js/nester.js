@@ -3,6 +3,7 @@
 // los agujeros no permiten anidar otra pieza (criterio conservador).
 import { packRectangles } from './maxrects.js';
 import { betterNest, measureNest } from './nest-quality.js';
+import { compactPlan } from './compact-plan.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -479,7 +480,19 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
       : await nestPass({ ...args, policy: strategy.policy });
     // Nunca permitir que un motor con un error geométrico gane por su score.
     const checkCandidate = validateNestResult(candidate, pieces);
-    if (checkCandidate.ok && (!best || betterNest(candidate, best))) best = candidate;
+    if (!checkCandidate.ok) continue;
+    // Cerrar huecos conservadoramente, sin reducir separaciones.
+    // Si la compactación invalidase el plano, se descarta el intento.
+    const original=candidate.sheets.map(sh=>sh.items.map(it=>({
+      ...it,poly:it.poly.map(p=>[...p]),
+      holes:(it.holes||[]).map(h=>h.map(p=>[...p])),
+      bb:{...it.bb},
+    })));
+    compactPlan(candidate);
+    if (!validateNestResult(candidate, pieces).ok) {
+      candidate.sheets.forEach((sh,j)=>{sh.items=original[j];});
+    }
+    if (!best || betterNest(candidate, best)) best = candidate;
   }
   if (!best) throw new Error('Ninguna estrategia produjo un plano geométricamente válido.');
   const check = validateNestResult(best, pieces);
