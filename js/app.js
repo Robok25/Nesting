@@ -892,6 +892,7 @@ async function calcCapacity() {
     const r = await nestGroup({
       pieces,
       defs: [def],
+      singlePass: true, // capacidad de UNA hoja, sin optimizar compras de varias hojas
       onProgress: (i, t) => (statusBox.textContent = `Calculando capacidad: ${i} de ${t}`),
     });
     const sh = r.sheets[0] || { def, items: [] };
