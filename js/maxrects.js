@@ -150,11 +150,22 @@ function rank(p) {
   const b=bounds(p.outer),w=b.maxX-b.minX,h=b.maxY-b.minY;
   return {area:w*h,long:Math.max(w,h),perimeter:w+h};
 }
-function orderParts(parts,mode) {
+function orderParts(parts,mode,seed=1) {
   const ranked=parts.map((p,i)=>({...p,index:i,rank:rank(p)}));
   const metric=mode==='longest'?'long':mode==='perimeter'?'perimeter':'area';
   ranked.sort((a,b)=>b.rank[metric]-a.rank[metric]||
     b.rank.area-a.rank.area||a.index-b.index);
+  if(mode==='shake') {
+    // Variantes reproducibles: cambiar el orden de cortes de tamaños
+    // cercanos permite escapar de mínimos locales del empaquetador.
+    let state=seed>>>0;
+    const random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+    for(let i=ranked.length-1;i>0;i--) {
+      const maxJump=Math.min(i,Math.max(2,Math.floor(ranked.length/3)));
+      const j=i-Math.floor(random()*(maxJump+1));
+      [ranked[i],ranked[j]]=[ranked[j],ranked[i]];
+    }
+  }
   return ranked;
 }
 function chooseNext(sheet, pending, style, order, cache) {
@@ -212,9 +223,9 @@ function selectNewSheet(pending,defs,style,cache) {
  * 'global' explora todas las piezas por iteracion; area/longest/perimeter
  * conserva la secuencia para ofrecer alternativas deterministas.
  */
-export async function packRectangles({pieces,defs,order='area',style='short',onProgress}) {
+export async function packRectangles({pieces,defs,order='area',style='short',seed=1,onProgress}) {
   if(!pieces?.length||!defs?.length)return {sheets:[],unplaced:[]};
-  const cache=new Map(),sheets=[],unplaced=[],pending=orderParts(expand(pieces),order);
+  const cache=new Map(),sheets=[],unplaced=[],pending=orderParts(expand(pieces),order,seed);
   const total=pending.length;
   let done=0,last=performance.now();
   while(pending.length) {

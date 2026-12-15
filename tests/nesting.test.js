@@ -5,6 +5,7 @@ import { parseDXF } from '../js/dxf.js';
 import { optimizeProfile } from '../js/profile-optimizer.js';
 import { packRectangles } from '../js/maxrects.js';
 import { validateNestResult } from '../js/nester.js';
+import { measureNest, betterNest, freeRectangles } from '../js/nest-quality.js';
 
 const rectangle = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
 const def = (id, w, h) => ({ id, W: w, H: h, margin: 0, gap: 1, angles: [0, 90] });
@@ -292,4 +293,50 @@ test('MaxRects V2: contorno cóncavo conserva geometría y no invade vecinos',as
   assert.equal(plan.sheets.flatMap(sh=>sh.items).length,5);
   assert.ok(validateNestResult(plan,[concave]).ok);
   assert.equal(plan.sheets[0].items[0].poly.length,concave.outer.length);
+});
+
+test('comparador de calidad: prefiere un retazo rectangular continuo, no huecos dispersos',()=>{
+  const def={id:'stock',W:100,H:100,margin:0,gap:0};
+  const item=(name,x,y,w,h)=>({name,area:w*h,bb:{minX:x,minY:y,maxX:x+w,maxY:y+h}});
+  const compact={sheets:[{def,items:[
+    item('P1',0,0,50,50),item('P2',50,0,50,50)]}],unplaced:[]};
+  const fragmented={sheets:[{def,items:[
+    item('P1',0,0,50,50),item('P2',50,50,50,50)]}],unplaced:[]};
+  assert.equal(measureNest(compact).purchased,measureNest(fragmented).purchased);
+  assert.ok(measureNest(compact).largestRemnant>measureNest(fragmented).largestRemnant);
+  assert.equal(betterNest(compact,fragmented),true);
+});
+
+test('plan final: nunca peor que MaxRects clásico en consumo con el mismo lote',async()=>{
+  const pieces=[
+    piece('Chapa principal',340,700,2),piece('Placa',240,360,3),
+    piece('Refuerzo',60,420,4),piece('Soporte',70,95,8),
+  ];
+  const defs=[{id:'A',W:1220,H:2440,margin:10,gap:3,angles:[0,90]}];
+  const baseline=await packRectangles({pieces,defs,order:'area',style:'short'});
+  const result=await nestGroup({pieces,defs});
+  assert.equal(result.unplaced.length,0);
+  assert.ok(validateNestResult(result,pieces).ok);
+  assert.equal(betterNest(baseline,result),false);
+  assert.equal(result.sheets.reduce((a,s)=>a+s.items.length,0),17);
+});
+
+test('rectángulos libres no invaden contornos ni márgenes',()=>{
+  const def={id:'A',W:100,H:70,margin:5,gap:2};
+  const plan={def,items:[
+    {bb:{minX:5,minY:5,maxX:45,maxY:35},area:1200},
+    {bb:{minX:47,minY:5,maxX:77,maxY:25},area:600},
+  ]};
+  const regions=freeRectangles(plan);
+  assert.ok(regions.length>0);
+  for(const r of regions) {
+    assert.ok(r.x>=5-1e-7 && r.y>=5-1e-7);
+    assert.ok(r.x+r.w<=95+1e-7 && r.y+r.h<=65+1e-7);
+    for(const it of plan.items){
+      const b=it.bb;
+      const intersects=r.x<b.maxX-1e-7&&r.x+r.w>b.minX+1e-7&&
+        r.y<b.maxY-1e-7&&r.y+r.h>b.minY+1e-7;
+      assert.equal(intersects,false);
+    }
+  }
 });

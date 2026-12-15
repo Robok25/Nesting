@@ -107,3 +107,27 @@ Comprueba el DXF exportado y las separaciones de corte antes de enviar un trabaj
 - SVGnest (referencia **diferente** para geometría irregular NFP y optimización global): https://github.com/Jack000/SVGnest
 
 La implementación MaxRects V2 del repositorio es propia; no se copia código de las bibliotecas citadas. Las pruebas automatizadas cubren retículas exactas, márgenes, separación positiva/cero, barrenos, conservación de geometría y lotes mixtos reproducibles. Las pruebas en DXF industriales reales siguen siendo necesarias antes de afirmar resultados equivalentes a un software CAM.
+
+## Evaluación de calidad y regresión (rama de desarrollo)
+
+Para evaluar el nesting más allá de la mera ausencia de colisiones se incluye
+`js/nest-quality.js`: mide superficie comercial utilizada, láminas necesarias,
+fragmentación aproximada y **mayor rectángulo libre conservador**. La métrica
+de retazo NO representa la geometría exacta del retazo irregular y no debe
+interpretarse como un plano de corte.
+
+El optimizador prueba reordenamientos deterministas para lotes pequeños y
+compara contra el algoritmo anterior. Mantiene verificaciones de cantidades,
+límites y separación, sin modificar el módulo de perfiles.
+
+### Validación industrial pendiente antes de publicar
+
+Se necesitan DXF reales, las dimensiones del material, margen, separación
+y giros permitidos para construir pruebas de regresión que verifiquen
+*material comprado, aprovechamiento, ubicación, calidad del retazo,
+distancias mínimas y archivos exportados*. La geometría real de piezas
+cóncavas requiere un NFP/IFP fiable; MaxRects con cajas envolventes,
+aunque sea mejorado, **no es equivalente a un optimizador NFP**.
+
+Referencias técnicas: SVGnest (https://github.com/Jack000/SVGnest),
+libnest2d (https://github.com/tamasmeszaros/libnest2d).
