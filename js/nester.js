@@ -503,8 +503,13 @@ export function consolidateNestPlan(plan, pieces, maxSourcePieces = 24) {
       let success = true;
       const moving = [...removed.items].sort(ordering);
       for (const item of moving) {
-        const inst = { name:item.name, area:item.area, outer:item.poly,
-          holes:item.holes || [], cache:new Map() };
+        // Rehacer la variante desde el DXF original. La pieza de la
+        // lámina origen ya tiene una rotación y coordenadas absolutas:
+        // tratarla como geometría original cambiaría el ángulo rotulado.
+        const source = pieces.find(p => p.name === item.name && Array.isArray(p.outer));
+        if (!source) { success = false; break; }
+        const inst = { name:item.name, area:source.area, outer:source.outer,
+          holes:source.holes || [], cache:new Map() };
         let placed = false;
         // Priorizar las hojas más utilizadas evita fragmentar todas
         // las hojas existentes al intentar liberar la hoja sobrante.
@@ -649,12 +654,57 @@ function interiorsOverlap(A, B) {
   return false;
 }
 
+// Comprueba que el contorno y los barrenos exportables sean exactamente
+// los de la definición original, rotados y trasladados. No basta con
+// comprobar las cajas: un corte deformado podría no tener colisiones.
+function samePlacedGeometry(item, source) {
+  if (!Array.isArray(source.outer)) return true; // compatibilidad tests de cantidades
+  if (!Number.isFinite(item.angle) || !Array.isArray(item.poly) ||
+      !Array.isArray(item.holes)) return false;
+  const expectedOuter = rotate(source.outer, item.angle);
+  const b = bbox(expectedOuter);
+  const actual = bbox(item.poly);
+  const w = b.maxX - b.minX, h = b.maxY - b.minY;
+  const tolerance = Math.max(1e-6, Math.max(w, h) * 1e-9);
+  if (!Number.isFinite(actual.minX) || !Number.isFinite(actual.minY) ||
+      Math.abs(item.bb.minX - actual.minX) > tolerance ||
+      Math.abs(item.bb.minY - actual.minY) > tolerance ||
+      Math.abs(item.bb.maxX - actual.maxX) > tolerance ||
+      Math.abs(item.bb.maxY - actual.maxY) > tolerance) return false;
+  const samePoints = (expected, placed) => expected.length === placed.length &&
+    expected.every(([x, y], i) => Array.isArray(placed[i]) &&
+      Math.abs(x - placed[i][0]) <= tolerance &&
+      Math.abs(y - placed[i][1]) <= tolerance);
+  const outer = expectedOuter.map(([x, y]) => [x - b.minX, y - b.minY]);
+  const placedOuter = item.poly.map(([x, y]) =>
+    [x - actual.minX, y - actual.minY]);
+  if (!samePoints(outer, placedOuter)) return false;
+  const originalHoles = source.holes || [];
+  if (originalHoles.length !== item.holes.length) return false;
+  for (let i = 0; i < originalHoles.length; i++) {
+    const hole = rotate(originalHoles[i], item.angle).map(([x, y]) =>
+      [x - b.minX, y - b.minY]);
+    const placed = item.holes[i].map(([x, y]) =>
+      [x - actual.minX, y - actual.minY]);
+    if (!samePoints(hole, placed)) return false;
+  }
+  if (Number.isFinite(source.area) && Number.isFinite(item.area) &&
+      Math.abs(source.area - item.area) > Math.max(1e-6, source.area * 1e-9))
+    return false;
+  return true;
+}
+
 // Comprobación independiente del plan antes de permitir usarlo en fabricación.
 // Devuelve un reporte legible si algo incumple dimensiones o separación.
 export function validateNestResult(plan, pieces) {
   const issues = [];
   const expected = new Map();
-  for (const p of pieces) expected.set(p.name, (expected.get(p.name) || 0) + p.qty);
+  const definitions = new Map();
+  for (const p of pieces) {
+    expected.set(p.name, (expected.get(p.name) || 0) + p.qty);
+    if (!definitions.has(p.name)) definitions.set(p.name,[]);
+    definitions.get(p.name).push(p);
+  }
   const counted = new Map();
   const inventory = new Map();
   for (const name of plan.unplaced) counted.set(name, (counted.get(name) || 0) + 1);
@@ -670,6 +720,11 @@ export function validateNestResult(plan, pieces) {
     for (let i = 0; i < sh.items.length; i++) {
       const a = sh.items[i];
       counted.set(a.name, (counted.get(a.name) || 0) + 1);
+      const sources = definitions.get(a.name);
+      if (sources && !sources.some(src => samePlacedGeometry(a, src))) {
+        issues.push('Geometría DXF o rotación alterada en lámina ' +
+          (si + 1) + ': ' + a.name);
+      }
       const b = a.bb;
       if (b.minX < d.margin - 1e-6 || b.minY < d.margin - 1e-6 ||
           b.maxX > d.W - d.margin + 1e-6 ||
