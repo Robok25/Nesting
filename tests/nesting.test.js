@@ -143,7 +143,7 @@ test('optimización determinista: mismo resultado con mismos datos', async () =>
 
 test('MaxRects: acomoda cuatro rectángulos en retícula compacta sin huecos internos', async () => {
   const parts = [piece('Panel', 60, 40, 4)];
-  const defs = [{id: 'hoja', W: 120, H: 80, margin: 0, gap: 0, angles: [0, 90]}];
+  const defs = [{id: 'hoja', W: 120, H: 80, margin: 0, gap: 0, angles: [0, 45, 90]}];
   const r = await packRectangles({pieces:parts,defs});
   assert.equal(r.sheets.length, 1);
   assert.equal(r.unplaced.length, 0);
@@ -192,7 +192,7 @@ test('gap cero: se rechazan dos piezas superpuestas', () => {
 
 test('MaxRects V2: prioriza rellenar una sola hoja en retícula de 6 paneles', async () => {
   const items=[piece('Panel A',100,80,6)];
-  const defs=[{id:'comercial',W:300,H:160,margin:0,gap:0,angles:[0,90]}];
+  const defs=[{id:'comercial',W:300,H:160,margin:0,gap:0,angles:[0,45,90]}];
   for(const style of ['short','area','compact']) {
     const r=await packRectangles({pieces:items,defs,order:'global',style});
     assert.equal(r.unplaced.length,0);
@@ -271,4 +271,14 @@ test('MaxRects V2: la caja DXF rotada coincide con el contorno exportado',async(
     assert.ok(Math.abs(Math.min(...ys)-item.bb.minY)<1e-6);
     assert.ok(Math.abs(Math.max(...ys)-item.bb.maxY)<1e-6);
   }
+});
+
+test('MaxRects V2: piezas giradas 45° mantienen su contorno y separación',async()=>{
+  const item=piece('Irregular',[50,25][0],25,7);
+  const defs=[{id:'stock',W:190,H:170,margin:4,gap:3,angles:[0,45,90]}];
+  const result=await packRectangles({pieces:[item],defs,order:'global',style:'short'});
+  assert.ok(validateNestResult(result,[item]).ok);
+  assert.equal(result.sheets.flatMap(s=>s.items).length,7);
+  for(const p of result.sheets.flatMap(s=>s.items))
+    assert.ok([0,45,90].includes(p.angle));
 });
