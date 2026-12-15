@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nestGroup, validateNestResult } from '../js/nester.js';
 import { contourContactPositions } from '../js/contour-search.js';
+import { isConvex, convexNoFitPolygon, convexNfpCandidates } from '../js/nfp-convex.js';
 import { makeRemnantInventory,readRemnantInventory,remnantToSheetDefs } from '../js/remnant-inventory.js';
 import { prepareCutSequence,cutSequenceCSV } from '../js/cut-preparation.js';
 
@@ -62,4 +63,22 @@ test('secuencia de corte prepara barrenos antes del contorno exterior',()=>{
   assert.deepEqual(operations.map(o=>o.type),['INTERIOR','EXTERIOR']);
   assert.match(cutSequenceCSV(operations,'mm'),/INTERIOR/);
   assert.match(cutSequenceCSV(operations,'mm'),/EXTERIOR/);
+});
+
+test('NFP convexo de dos rectángulos produce frontera de suma de Minkowski',()=>{
+  const fixed=[[0,0],[40,0],[40,20],[0,20]];
+  const moving=[[0,0],[10,0],[10,10],[0,10]];
+  assert.equal(isConvex(fixed),true);
+  const hull=convexNoFitPolygon(fixed,moving);
+  assert.equal(hull.length,4);
+  assert.deepEqual(hull,[[-10,-10],[40,-10],[40,20],[-10,20]]);
+  const candidates=convexNfpCandidates(fixed,moving,2);
+  assert.ok(candidates.length>=10);
+  assert.ok(candidates.every(p=>p.every(Number.isFinite)));
+});
+test('un contorno en L no se debe tratar como NFP convexo',()=>{
+  const concave=[[0,0],[60,0],[60,10],[15,10],[15,60],[0,60]];
+  const box=[[0,0],[10,0],[10,10],[0,10]];
+  assert.equal(isConvex(concave),false);
+  assert.throws(()=>convexNoFitPolygon(concave,box),/convexos/);
 });
