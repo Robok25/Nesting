@@ -1,7 +1,10 @@
+import { optimizeMultipleStocks } from './profile-multi-stock.js';
 // Optimizador 1D sin dependencias de la interfaz.
 // BFD como solución inicial; para lotes pequeños realiza una búsqueda
 // acotada para intentar reducir el número de barras.
 export function optimizeProfile(p) {
+  if (Array.isArray(p.stockLengths) && p.stockLengths.some(v=>Number.isFinite(v)&&v>0&&Math.abs(v-p.stockLength)>1e-7))
+    return optimizeMultipleStocks(p);
   const expanded = [];
   for (const cut of p.cuts) {
     for (let i = 0; i < cut.qty; i++) {
