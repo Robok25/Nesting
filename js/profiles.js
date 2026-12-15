@@ -367,7 +367,7 @@ function validateProfiles() {
       if (!String(cut.name || '').trim()) return 'Hay un corte sin identificación en ' + label + '.';
       if (!(cut.length > 0)) return 'Revisa la longitud de "' + cut.name + '" en ' + label + '.';
       if (!(Number.isInteger(cut.qty) && cut.qty > 0)) return 'La cantidad de "' + cut.name + '" debe ser un entero mayor que cero.';
-      if (cut.length + p.kerf > p.stockLength - p.trimStart - p.trimEnd + 1e-7) {
+      if (cut.length + p.kerf > Math.max(p.stockLength,...(p.stockLengths||[])) - p.trimStart - p.trimEnd + 1e-7) {
         return 'La pieza "' + cut.name + '" más el kerf no cabe en una barra comercial de ' + label + '.';
       }
     }
