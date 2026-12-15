@@ -27,7 +27,7 @@ const cases=[
     pieces:[rect('Panel',120,60,8)],maxSheets:2},
   {name:'escuadra cóncava y pieza en entrante',def:sheet(90,90,1),
     pieces:[
-      {name:'Escuadra',qty:1,area:3200,holes:[],
+      {name:'Escuadra',qty:1,area:2800,holes:[],
         outer:[[0,0],[80,0],[80,20],[20,20],[20,80],[0,80]]},
       rect('Relleno',25,25,1),
     ],maxSheets:1},
