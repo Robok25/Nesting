@@ -155,3 +155,50 @@ test('consolidación no promete recuperar láminas cuando geométricamente es im
   assert.equal(result.sheets.length,2);
   assert.ok(validateNestResult(result,parts).ok);
 });
+
+test('verificador detecta alteraciones del contorno, incluso sin colisiones',()=>{
+  const source=rect('Contorno',30,20);
+  const poly=[[0,0],[30,0],[30,20],[0,20]];
+  const item={name:'Contorno',angle:0,area:600,poly,holes:[],
+    bb:{minX:0,minY:0,maxX:30,maxY:20}};
+  const sheet={def:stock({gap:0}),items:[item]};
+  assert.ok(validateNestResult({sheets:[sheet],unplaced:[]},[source]).ok);
+  const altered={...item,poly:[[0,0],[30,0],[29,20],[0,20]]};
+  const result=validateNestResult({sheets:[{...sheet,items:[altered]}],unplaced:[]},[source]);
+  assert.equal(result.ok,false);
+  assert.ok(result.issues.some(x=>x.includes('Geometría DXF')));
+});
+test('verificador rechaza barrenos omitidos y ángulos incorrectos',()=>{
+  const source=rect('Perforada',30,20);
+  source.holes=[[[5,5],[10,5],[10,10],[5,10]]];
+  source.area=575;
+  const base={name:'Perforada',angle:0,area:575,
+    poly:source.outer.map(p=>[...p]),holes:source.holes.map(h=>h.map(p=>[...p])),
+    bb:{minX:0,minY:0,maxX:30,maxY:20}};
+  const sheet={def:stock({gap:0}),items:[base]};
+  assert.ok(validateNestResult({sheets:[sheet],unplaced:[]},[source]).ok);
+  for(const corrupted of [{...base,holes:[]},{...base,angle:90}]) {
+    const report=validateNestResult({sheets:[{...sheet,items:[corrupted]}],unplaced:[]},[source]);
+    assert.equal(report.ok,false);
+  }
+});
+test('consolidación respeta la orientación DXF original y la de los barrenos',()=>{
+  const source=rect('Taladrada',30,20,2);
+  source.holes=[[[4,4],[8,4],[8,8],[4,8]]];
+  source.area=584;
+  const d=stock({W:100,H:100,margin:2,gap:2,angles:[0,90]});
+  const rotate90=pts=>pts.map(([x,y])=>[20-y,x]);
+  const a={name:'Taladrada',area:584,angle:90,
+    poly:rotate90(source.outer).map(([x,y])=>[x+2,y+2]),
+    holes:source.holes.map(h=>rotate90(h).map(([x,y])=>[x+2,y+2])),
+    bb:{minX:2,minY:2,maxX:22,maxY:32}};
+  const b={name:'Taladrada',area:584,angle:0,
+    poly:source.outer.map(([x,y])=>[x+2,y+2]),
+    holes:source.holes.map(h=>h.map(([x,y])=>[x+2,y+2])),
+    bb:{minX:2,minY:2,maxX:32,maxY:22}};
+  const before={sheets:[{def:d,items:[a]},{def:d,items:[b]}],unplaced:[]};
+  assert.ok(validateNestResult(before,[source]).ok);
+  const merged=consolidateNestPlan(before,[source]);
+  assert.equal(merged.sheets.length,1);
+  assert.ok(validateNestResult(merged,[source]).ok);
+});
