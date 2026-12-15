@@ -99,7 +99,12 @@ export function optimizeProfile(p) {
   const trims = bars.length * (p.trimStart + p.trimEnd);
   const gross = bars.length * p.stockLength;
   const remnant = bars.reduce((sum, bar) => sum + bar.remaining, 0);
+  const minimumReusable=Number.isFinite(p.minReusable)&&p.minReusable>=0?p.minReusable:300;
+  const reusableBars=bars.filter(bar=>bar.remaining>=minimumReusable&&bar.remaining>0);
+  const reusableRemnant=reusableBars.reduce((sum,bar)=>sum+bar.remaining,0);
   return {
+    minimumReusable,reusableBars:reusableBars.length,
+    reusableRemnant,shortRemnant:remnant-reusableRemnant,
     profile: {
       family: p.family, material: p.material, section: p.section,
       stockLength: p.stockLength, kerf: p.kerf,
