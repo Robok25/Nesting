@@ -98,3 +98,27 @@ test('NFP cóncavo: descomposición triangular conserva el área de una escuadra
   assert.ok(p.length>0);
   assert.ok(p.every(pair=>pair.every(Number.isFinite)));
 });
+
+test('validador independiente: rechaza consumir más retazos que el inventario',()=>{
+  const poly=[[0,0],[40,0],[40,30],[0,30]];
+  const mk=(id)=>({def:{id,W:100,H:70,margin:0,gap:1,angles:[0,90],available:1},
+    items:[{name:'Placa',area:1200,angle:0,poly,
+      holes:[],bb:{minX:0,minY:0,maxX:40,maxY:30}}]});
+  const r={sheets:[mk(7),mk(7)],unplaced:[]};
+  const parts=[{name:'Placa',outer:poly,holes:[],area:1200,qty:2}];
+  const report=validateNestResult(r,parts);
+  assert.equal(report.ok,false);
+  assert.ok(report.issues.some(message=>message.includes('Inventario')));
+});
+test('motor poligonal multiarranque: no empeora cantidad de láminas ni geometría base',async()=>{
+  const parts=[
+    rect('Largo',37,78,3),rect('Mediano',48,24,4),
+    rect('Angosto',18,61,5),rect('Pequeño',15,12,6)
+  ];
+  const defs=[stock({W:132,H:170,margin:3,gap:2})];
+  const baseline=await nestGroup({pieces:parts,defs,singlePass:true});
+  const optimized=await nestGroup({pieces:parts,defs});
+  assert.ok(validateNestResult(optimized,parts).ok);
+  assert.equal(optimized.unplaced.length,0);
+  assert.ok(optimized.sheets.length<=baseline.sheets.length);
+});
