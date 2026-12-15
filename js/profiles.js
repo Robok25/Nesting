@@ -185,6 +185,7 @@ function newProfile() {
     kerf: 3,
     trimStart: 0,
     trimEnd: 0,
+    minReusable: 300,
     cuts: [newCut()],
   };
 }
@@ -245,6 +246,7 @@ function renderProfiles() {
     const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); invalidateProfiles(); }, '0.003');
     const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); invalidateProfiles(); });
     const trimEnd = makeInput('number', fromMM(p.trimEnd), (v) => { p.trimEnd = v === null ? NaN : toMM(v); invalidateProfiles(); });
+    const minReusable = makeInput('number', fromMM(p.minReusable ?? 300), (v) => { p.minReusable = v === null ? NaN : toMM(v); invalidateProfiles(); });
 
     config.append(
       field('Tipo de perfil', family),
@@ -253,7 +255,8 @@ function renderProfiles() {
       field('Longitud de barra comercial (' + unit() + ')', stock, 'Longitud inicial: 6 m'),
       field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Valor inicial editable: 3 mm. Se descuenta una pasada por pieza; confirma el ancho real de tu sierra.'),
       field('Despunta inicial (' + unit() + ')', trimStart, 'Longitud descartada total, incluyendo el kerf de esa operación'),
-      field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación')
+      field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación'),
+      field('Retazo recuperable desde (' + unit() + ')', minReusable, 'El sobrante más corto se reporta separado; no cambia el número de barras.')
     );
     card.append(config);
 
@@ -344,7 +347,7 @@ function validateProfiles() {
     if (!p.family || !String(p.material || '').trim() || !String(p.section || '').trim()) {
       return 'Completa tipo, material y sección del ' + label + '.';
     }
-    if (!(p.stockLength > 0) || !(p.kerf >= 0) || !(p.trimStart >= 0) || !(p.trimEnd >= 0)) {
+    if (!(p.stockLength > 0) || !(p.kerf >= 0) || !(p.trimStart >= 0) || !(p.trimEnd >= 0) || !(p.minReusable >= 0)) {
       return 'Revisa longitud comercial, kerf y despuntes de ' + label + '.';
     }
     if (p.stockLength <= p.trimStart + p.trimEnd) {
@@ -417,6 +420,7 @@ function renderResult() {
       el('strong', { textContent: 'Balance de material' }),
       el('p', { textContent: 'Compra: ' + fmt(totals.gross, 3) + ' · Piezas: ' + fmt(totals.net, 3) }),
       el('p', { textContent: 'Kerf: ' + fmt(totals.kerf, 3) + ' · Despuntes: ' + fmt(totals.trims, 3) + ' · Sobrante: ' + fmt(totals.remnant, 3) }),
+      el('p', { textContent: 'Retazo potencialmente reutilizable: ' + fmt(profileResult.groups.reduce((v,g)=>v+g.reusableRemnant,0),3) + ' · Retazo corto: ' + fmt(profileResult.groups.reduce((v,g)=>v+g.shortRemnant,0),3) }),
     ]),
     el('small', { textContent: 'El aprovechamiento se calcula con longitud neta de piezas / longitud comercial comprada. El sobrante final se muestra por separado; no se clasifica automáticamente como chatarra.' })
   );
@@ -467,6 +471,7 @@ function renderResult() {
       el('span', { textContent: 'Merma de sierra: ' + fmt(group.kerf) }),
       el('span', { textContent: 'Despuntes: ' + fmt(group.trims) }),
       el('span', { textContent: 'Sobrante: ' + fmt(group.remnant) }),
+      el('span', { textContent: 'Recuperable (≥ ' + fmt(group.minimumReusable) + '): ' + fmt(group.reusableRemnant) }),
       el('span', { textContent: 'Uso de barra: ' + group.utilization.toFixed(1) + '%' }),
     ]);
     section.append(groupStats);
@@ -661,7 +666,7 @@ function checkProfileProject(data) {
   return data.profiles.map((p,i)=>{
     if(!p||!Array.isArray(p.cuts)||p.cuts.length>5000)
       throw new Error('Lista de cortes inválida.');
-    const numbers=[p.stockLength,p.kerf,p.trimStart,p.trimEnd];
+    const numbers=[p.stockLength,p.kerf,p.trimStart,p.trimEnd,p.minReusable??300];
     if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||
        p.stockLength<=p.trimStart+p.trimEnd)
       throw new Error('Longitudes de barra inválidas.');
@@ -669,7 +674,7 @@ function checkProfileProject(data) {
       material:String(p.material||'').slice(0,120),
       section:String(p.section||'').slice(0,150),
       stockLength:p.stockLength,kerf:p.kerf,
-      trimStart:p.trimStart,trimEnd:p.trimEnd,
+      trimStart:p.trimStart,trimEnd:p.trimEnd,minReusable:p.minReusable??300,
       cuts:p.cuts.map((c,j)=>{
         if(typeof c.length!=='number'||!Number.isFinite(c.length)||
            c.length<=0||!Number.isSafeInteger(c.qty)||c.qty<1||c.qty>100000)
