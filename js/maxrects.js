@@ -1,116 +1,230 @@
-// Empaquetado de cajas envolventes por espacios libres (MaxRects).
-// Conservador para DXF irregulares: nunca usa un hueco interior ni superpone
-// sus cajas, y conserva los polígonos originales para PDF/DXF.
-// Este algoritmo es una alternativa, no sustituye al cálculo poligonal.
-import { bbox, rotate } from './nester.js';
+// MaxRects V2: motor de empaquetado RECTANGULAR, independiente de la UI.
+// Inspirado por la estructura de rectangulos libres maximales descrita
+// por Jukka Jylanki. Implementacion propia, sin codigo de terceros.
+// Para contornos irregulares se reserva toda la caja envolvente;
+// el motor poligonal de nester.js sigue siendo una alternativa.
+// No asigna una pieza dentro de agujeros; conserva contornos DXF originales.
 
-const TOL = 1e-7;
-const overlaps = (a,b) => a.x < b.x+b.w-TOL && a.x+a.w > b.x+TOL &&
-  a.y < b.y+b.h-TOL && a.y+a.h > b.y+TOL;
-const contains = (a,b) => b.x >= a.x-TOL && b.y >= a.y-TOL &&
-  b.x+b.w <= a.x+a.w+TOL && b.y+b.h <= a.y+a.h+TOL;
+const EPS = 1e-7;
+const cmp = (a, b) => a < b - EPS ? -1 : a > b + EPS ? 1 : 0;
 
-function subtract(free, placed) {
-  const next = [];
-  for (const r of free) {
-    if (!overlaps(r, placed)) { next.push(r); continue; }
-    const right = r.x+r.w, top = r.y+r.h;
-    const px = placed.x, py = placed.y;
-    const pr = px+placed.w, pt = py+placed.h;
-    if (px > r.x+TOL) next.push({x:r.x,y:r.y,w:px-r.x,h:r.h});
-    if (pr < right-TOL) next.push({x:pr,y:r.y,w:right-pr,h:r.h});
-    if (py > r.y+TOL) next.push({x:r.x,y:r.y,w:r.w,h:py-r.y});
-    if (pt < top-TOL) next.push({x:r.x,y:pt,w:r.w,h:top-pt});
+function bounds(poly) {
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const [x,y] of poly) {
+    minX=Math.min(minX,x); minY=Math.min(minY,y);
+    maxX=Math.max(maxX,x); maxY=Math.max(maxY,y);
   }
-  // Distintas regiones libres pueden solaparse: elimina las contenidas.
-  return next.filter((a,i)=>a.w>TOL && a.h>TOL &&
-    !next.some((b,j)=>i!==j && contains(b,a) &&
-      (!contains(a,b) || j<i)));
+  return {minX,minY,maxX,maxY};
 }
-function variant(piece,angle) {
-  const outer=rotate(piece.outer,angle);
-  const b=bbox(outer);
-  const shift=(poly)=>poly.map(([x,y])=>[x-b.minX,y-b.minY]);
-  return {angle,poly:shift(outer),holes:(piece.holes||[]).map(h=>shift(rotate(h,angle))),
-    w:b.maxX-b.minX,h:b.maxY-b.minY};
+function rotate(poly, degrees) {
+  const r=degrees*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+  return poly.map(([x,y])=>[x*c-y*s,x*s+y*c]);
 }
-function newSheet(def) {
-  return {def,items:[],free:[{x:def.margin,y:def.margin,
-    w:def.W-2*def.margin,h:def.H-2*def.margin}]};
+function variants(part, def, cache) {
+  const key=part.uid+'|'+def.angles.join(',');
+  if(cache.has(key))return cache.get(key);
+  const output=[];
+  for(const angle of def.angles) {
+    const outline=rotate(part.outer,angle), b=bounds(outline);
+    const w=b.maxX-b.minX,h=b.maxY-b.minY;
+    if(!(w>EPS&&h>EPS))continue;
+    if(output.some(v=>Math.abs(v.w-w)<=EPS&&Math.abs(v.h-h)<=EPS))continue;
+    const normalize=poly=>poly.map(([x,y])=>[x-b.minX,y-b.minY]);
+    output.push({angle,w,h,poly:normalize(outline),
+      holes:part.holes.map(p=>normalize(rotate(p,angle)))});
+  }
+  cache.set(key,output);
+  return output;
 }
-function offer(sheet,piece,style) {
+function overlap(a,b) {
+  return a.x < b.x+b.w-EPS && a.x+a.w > b.x+EPS &&
+    a.y < b.y+b.h-EPS && a.y+a.h > b.y+EPS;
+}
+function encloses(a,b) {
+  return b.x>=a.x-EPS&&b.y>=a.y-EPS&&
+    b.x+b.w<=a.x+a.w+EPS&&b.y+b.h<=a.y+a.h+EPS;
+}
+
+// Divide TODOS los espacios libres que se cruzan con la pieza reservada.
+// Es importante conservar los rectangulos libres SOLAPADOS: borrarlos
+// puede destruir candidatos validos. Solo quitar subrectangulos contenidos.
+export function splitFreeRectangles(free, placed) {
+  const next=[];
+  for(const r of free) {
+    if(!overlap(r,placed)) { next.push(r); continue; }
+    const rx=r.x+r.w,ry=r.y+r.h;
+    const px=placed.x+placed.w,py=placed.y+placed.h;
+    if(placed.x>r.x+EPS)next.push({x:r.x,y:r.y,w:placed.x-r.x,h:r.h});
+    if(px<rx-EPS)next.push({x:px,y:r.y,w:rx-px,h:r.h});
+    if(placed.y>r.y+EPS)next.push({x:r.x,y:r.y,w:r.w,h:placed.y-r.y});
+    if(py<ry-EPS)next.push({x:r.x,y:py,w:r.w,h:ry-py});
+  }
+  return next.filter((r,i)=>r.w>EPS&&r.h>EPS&&
+    !next.some((o,j)=>j!==i&&encloses(o,r)&&
+      (!encloses(r,o)||j<i)));
+}
+
+function startSheet(def) {
+  const m=def.margin||0,g=def.gap||0;
+  const W=def.W-2*m,H=def.H-2*m;
+  if(!(W>EPS&&H>EPS))return null;
+  // Espacio virtual: se reserva un gap hacia +X/+Y por pieza.
+  // Ampliar el tablero virtual por un gap permite llegar exactamente
+  // hasta el margen de la derecha y el superior.
+  return {def,items:[],free:[{x:m,y:m,w:W+g,h:H+g}],
+    usedArea:0,limitX:m,limitY:m};
+}
+function scores(sheet, rect, x, y, w, h, style) {
+  const waste=rect.w*rect.h-w*h;
+  const dw=rect.w-w,dh=rect.h-h;
+  const short=Math.min(dw,dh),long=Math.max(dw,dh);
+  const extentX=Math.max(sheet.limitX,x+w),extentY=Math.max(sheet.limitY,y+h);
+  const compact=((extentX-sheet.def.margin)*(extentY-sheet.def.margin)) /
+    (sheet.def.W*sheet.def.H);
+  if(style==='area')return [waste,short,compact,y,x];
+  if(style==='bottom')return [y,x,short,waste,compact];
+  if(style==='compact')return [compact,short,waste,y,x];
+  if(style==='long')return [long,short,waste,y,x];
+  return [short,long,waste,compact,y,x];
+}
+function lexCompare(a,b) {
+  for(let i=0;i<Math.min(a.length,b.length);i++) {
+    const c=cmp(a[i],b[i]); if(c)return c;
+  }
+  return 0;
+}
+function offer(sheet, part, style, cache) {
   let best=null;
-  const gap=sheet.def.gap||0;
-  for(const a of sheet.def.angles) {
-    const v=variant(piece,a);
-    for(const r of sheet.free) {
-      if (v.w>r.w+TOL || v.h>r.h+TOL) continue;
-      const dw=r.w-v.w, dh=r.h-v.h;
-      // En la primera pieza de cada hoja, elegir una orientación que
-      // favorezca filas/columnas repetibles. La puntuación short-side
-      // sin este criterio puede girar 60x40 a 40x60 y necesitar dos
-      // hojas aunque cuatro unidades quepan exactamente en una.
-      const repeatX=Math.floor((r.w+gap+TOL)/(v.w+gap));
-      const repeatY=Math.floor((r.h+gap+TOL)/(v.h+gap));
-      const repeat=Math.min(1000,repeatX*repeatY);
-      const baseCost=style==='area' ? dw*r.h+dh*v.w :
-        style==='bottom' ? r.y*100000+r.x :
-        Math.min(dw,dh)*10000+Math.max(dw,dh);
-      const cost=sheet.items.length===0 ? -repeat*1e10+baseCost : baseCost;
-      if(!best || cost<best.cost-TOL ||
-        (Math.abs(cost-best.cost)<=TOL && (r.y<best.y-TOL ||
-        (Math.abs(r.y-best.y)<=TOL&&r.x<best.x)))) {
-        best={x:r.x,y:r.y,v,cost};
-      }
+  const g=sheet.def.gap||0;
+  for(const v of variants(part,sheet.def,cache)) {
+    const aw=v.w+g,ah=v.h+g;
+    for(const space of sheet.free) {
+      if(aw>space.w+EPS||ah>space.h+EPS)continue;
+      const x=space.x,y=space.y;
+      // La doble verificacion es importante para errores de punto flotante.
+      if(x+v.w>sheet.def.W-sheet.def.margin+EPS ||
+         y+v.h>sheet.def.H-sheet.def.margin+EPS)continue;
+      const score=scores(sheet,space,x,y,aw,ah,style);
+      if(!best||lexCompare(score,best.score)<0||
+        (lexCompare(score,best.score)===0&&v.angle<best.v.angle))
+        best={x,y,v,score,part};
     }
   }
   return best;
 }
-function add(sheet,piece,fit) {
-  const {x,y,v}=fit, gap=sheet.def.gap||0;
-  const offset=(poly)=>poly.map(([px,py])=>[px+x,py+y]);
-  sheet.items.push({name:piece.name,area:piece.area,angle:v.angle,
-    poly:offset(v.poly),holes:v.holes.map(offset),
+function insert(sh,fit) {
+  const {x,y,v,part}=fit,g=sh.def.gap||0;
+  const translate=poly=>poly.map(([px,py])=>[px+x,py+y]);
+  sh.items.push({name:part.name,area:part.area,angle:v.angle,
+    poly:translate(v.poly),holes:v.holes.map(translate),
     bb:{minX:x,minY:y,maxX:x+v.w,maxY:y+v.h}});
-  // El intervalo de seguridad se asigna una sola vez hacia +X/+Y.
-  // El espacio residual en el borde derecho/superior puede medir <gap,
-  // y se descarta, sin declarar colisiones.
-  sheet.free=subtract(sheet.free,{x,y,w:v.w+gap,h:v.h+gap});
+  sh.usedArea+=part.area;
+  sh.limitX=Math.max(sh.limitX,x+v.w);
+  sh.limitY=Math.max(sh.limitY,y+v.h);
+  sh.free=splitFreeRectangles(sh.free,{x,y,w:v.w+g,h:v.h+g});
 }
+function expand(pieces) {
+  const out=[];
+  for(let i=0;i<pieces.length;i++) {
+    const p=pieces[i];
+    if(!Number.isInteger(p.qty)||p.qty<0)throw new Error('Cantidad DXF invalida');
+    for(let n=0;n<p.qty;n++)out.push({
+      uid:i,name:p.name,outer:p.outer,holes:p.holes||[],area:p.area,
+    });
+  }
+  return out;
+}
+function rank(p) {
+  const b=bounds(p.outer),w=b.maxX-b.minX,h=b.maxY-b.minY;
+  return {area:w*h,long:Math.max(w,h),perimeter:w+h};
+}
+function orderParts(parts,mode) {
+  const ranked=parts.map((p,i)=>({...p,index:i,rank:rank(p)}));
+  const metric=mode==='longest'?'long':mode==='perimeter'?'perimeter':'area';
+  ranked.sort((a,b)=>b.rank[metric]-a.rank[metric]||
+    b.rank.area-a.rank.area||a.index-b.index);
+  return ranked;
+}
+function chooseNext(sheet, pending, style, order, cache) {
+  let choice=null;
+  // Global: en cada espacio evalua todas las piezas restantes, no solo
+  // la primera. Evita dejar huecos utilizables para un corte anterior.
+  const global=order==='global';
+  for(let i=0;i<pending.length;i++) {
+    const part=pending[i];
+    const candidate=offer(sheet,part,style,cache);
+    if(!candidate)continue;
+    if(!global)return {index:i,fit:candidate};
+    // Priorizar una region ajustada; en igualdad, pieza de mayor area
+    // para evitar que piezas diminutas ocupen el ultimo espacio util.
+    const score=[...candidate.score.slice(0,3),-part.rank.area,
+      ...candidate.score.slice(3)];
+    if(!choice||lexCompare(score,choice.score)<0)
+      choice={index:i,fit:candidate,score};
+  }
+  return choice;
+}
+function selectNewSheet(pending,defs,style,cache) {
+  let choice=null;
+  for(const def of defs) {
+    const sh=startSheet(def);
+    if(!sh)continue;
+    let largest=0,first=null;
+    for(const p of pending) {
+      const fit=offer(sh,p,style,cache);
+      if(!fit)continue;
+      largest=Math.max(largest,p.rank.area);
+      if(!first||p.rank.area>first.part.rank.area)first=fit;
+    }
+    if(!first)continue;
+    // Precio comercial desconocido: usar menor area de lámina.
+    // En empate preferir la que pueda albergar la mayor pieza.
+    const score=[def.W*def.H,-largest,def.W,def.H];
+    if(!choice||lexCompare(score,choice.score)<0)choice={sheet:sh,score};
+  }
+  return choice?.sheet||null;
+}
+
+/**
+ * Empaquetado rectangular de contornos DXF: conserva su geometria al exportar.
+ * MaxRects NO reemplaza nesting NFP para piezas concavas o recortes internos.
+ * 'global' explora todas las piezas por iteracion; area/longest/perimeter
+ * conserva la secuencia para ofrecer alternativas deterministas.
+ */
 export async function packRectangles({pieces,defs,order='area',style='short',onProgress}) {
-  const expanded=[];
-  for(const p of pieces) for(let i=0;i<p.qty;i++) expanded.push(p);
-  const dimensions=(p)=>{const b=bbox(p.outer);return [b.maxX-b.minX,b.maxY-b.minY];};
-  expanded.sort((a,b)=>{
-    const [aw,ah]=dimensions(a),[bw,bh]=dimensions(b);
-    if(order==='longest')return Math.max(bw,bh)-Math.max(aw,ah) || bw*bh-aw*ah;
-    if(order==='perimeter')return bw+bh-aw-ah || bw*bh-aw*ah;
-    return bw*bh-aw*ah;
-  });
-  const sheets=[],unplaced=[];
-  for(let i=0;i<expanded.length;i++){
-    const p=expanded[i];
-    let fit=null,sheet=null;
-    // Antes de comprar otra lámina, aprovechar el material ya abierto.
-    for(const sh of sheets) {
-      const candidate=offer(sh,p,style);
-      if(candidate && (!fit || candidate.cost<fit.cost)) {fit=candidate;sheet=sh;}
+  if(!pieces?.length||!defs?.length)return {sheets:[],unplaced:[]};
+  const cache=new Map(),sheets=[],unplaced=[],pending=orderParts(expand(pieces),order);
+  const total=pending.length;
+  let done=0,last=performance.now();
+  while(pending.length) {
+    let target=null,next=null;
+    // Usar siempre láminas ya abiertas antes de comprar una nueva.
+    for(const sheet of sheets) {
+      const c=chooseNext(sheet,pending,style,order,cache);
+      if(c && (!next||lexCompare(c.fit.score,next.fit.score)<0))
+        { target=sheet; next=c; }
     }
-    if(!fit){
-      // Evalúa formatos disponibles sin depender del orden de captura.
-      for(const d of defs){
-        const candidateSheet=newSheet(d);
-        const candidate=offer(candidateSheet,p,style);
-        if(candidate && (!fit || d.W*d.H<sheet.def.W*sheet.def.H)) {
-          fit=candidate;sheet=candidateSheet;
-        }
+    if(!next) {
+      const sheet=selectNewSheet(pending,defs,style,cache);
+      if(!sheet) {
+        unplaced.push(...pending.map(p=>p.name));
+        done+=pending.length;
+        onProgress?.(done,total);
+        break;
       }
-      if(fit) sheets.push(sheet);
+      sheets.push(sheet);
+      target=sheet;
+      next=chooseNext(sheet,pending,style,order,cache);
+      if(!next)throw new Error('No se pudo colocar una pieza en la nueva lamina');
     }
-    if(fit)add(sheet,p,fit);
-    else unplaced.push(p.name);
-    onProgress?.(i+1,expanded.length);
-    if(i%20===19)await new Promise(resolve=>setTimeout(resolve,0));
+    insert(target,next.fit);
+    pending.splice(next.index,1);
+    done++;
+    onProgress?.(done,total);
+    if(performance.now()-last>35) {
+      await new Promise(resolve=>setTimeout(resolve,0));
+      last=performance.now();
+    }
   }
   return {sheets:sheets.map(s=>({def:s.def,items:s.items})),unplaced};
 }
