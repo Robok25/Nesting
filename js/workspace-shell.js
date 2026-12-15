@@ -54,9 +54,15 @@ function refresh(){
   }
 }
 function toView(key){
-  if(key==='home')byId('homeScreen').hidden?byId('goHome').click():refresh();
+  if(key==='home'){
+    if(!byId('profileApp').hidden)byId('profileHome').click();
+    else if(byId('homeScreen').hidden)byId('goHome').click();
+  }
   else if(key==='profiles')byId('openProfiles').click();
   else{
+    // El módulo Perfiles gestiona su propia pantalla. Salir de ella
+    // antes de usar la navegación original de Láminas evita dos vistas.
+    if(!byId('profileApp').hidden)byId('profileHome').click();
     if(byId('sheetApp').hidden)byId('openSheets').click();
     if(key!=='sheets'){
       const control=document.querySelector('#sheetApp .nav button[data-panel="'+key+'"]');
