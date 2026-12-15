@@ -46,9 +46,17 @@ function offer(sheet,piece,style) {
     for(const r of sheet.free) {
       if (v.w>r.w+TOL || v.h>r.h+TOL) continue;
       const dw=r.w-v.w, dh=r.h-v.h;
-      const cost=style==='area' ? dw*r.h+dh*v.w :
+      // En la primera pieza de cada hoja, elegir una orientación que
+      // favorezca filas/columnas repetibles. La puntuación short-side
+      // sin este criterio puede girar 60x40 a 40x60 y necesitar dos
+      // hojas aunque cuatro unidades quepan exactamente en una.
+      const repeatX=Math.floor((r.w+gap+TOL)/(v.w+gap));
+      const repeatY=Math.floor((r.h+gap+TOL)/(v.h+gap));
+      const repeat=Math.min(1000,repeatX*repeatY);
+      const baseCost=style==='area' ? dw*r.h+dh*v.w :
         style==='bottom' ? r.y*100000+r.x :
         Math.min(dw,dh)*10000+Math.max(dw,dh);
+      const cost=sheet.items.length===0 ? -repeat*1e10+baseCost : baseCost;
       if(!best || cost<best.cost-TOL ||
         (Math.abs(cost-best.cost)<=TOL && (r.y<best.y-TOL ||
         (Math.abs(r.y-best.y)<=TOL&&r.x<best.x)))) {
