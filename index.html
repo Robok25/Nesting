@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0066b3">
+  <meta name="theme-color" content="#111f2b">
   <title>Nesting</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/icon-192.png" type="image/png">
@@ -504,8 +504,55 @@
       #profileApp .p-field small { min-height:0; }
     }
   </style>
+  <link rel="stylesheet" href="./css/workspace-dark.css?v=1">
 </head>
 <body>
+  <div id="workspaceBackdrop" hidden aria-hidden="true"></div>
+  <aside id="workspaceSidebar" aria-label="Navegación de Nesting">
+    <div class="ws-identity">
+      <span class="ws-logo" aria-hidden="true">N</span>
+      <div><div class="ws-brand-title">NESTING</div><div class="ws-brand-sub">ENGINEERING WORKSPACE</div></div>
+    </div>
+    <div class="ws-group">Principal</div>
+    <button type="button" class="ws-link active" data-workspace="home">
+      <span class="ws-icon" aria-hidden="true">▦</span>Panel principal
+    </button>
+    <div class="ws-group">Módulos de cálculo</div>
+    <button type="button" class="ws-link" data-workspace="sheets">
+      <span class="ws-icon" aria-hidden="true">▤</span>Nesting de láminas
+      <span class="ws-flag">ACTIVO</span>
+    </button>
+    <button type="button" class="ws-link" data-workspace="profiles">
+      <span class="ws-icon" aria-hidden="true">╱</span>Nesting de perfiles
+      <span class="ws-flag">ACTIVO</span>
+    </button>
+    <div class="ws-group">Láminas · Flujo de trabajo</div>
+    <button type="button" class="ws-link" data-workspace="filesPanel">
+      <span class="ws-icon" aria-hidden="true">01</span>Archivos y piezas
+    </button>
+    <button type="button" class="ws-link" data-workspace="sheetsPanel">
+      <span class="ws-icon" aria-hidden="true">02</span>Material disponible
+    </button>
+    <button type="button" class="ws-link" data-workspace="resultPanel">
+      <span class="ws-icon" aria-hidden="true">03</span>Resultados y exportación
+    </button>
+    <button type="button" class="ws-link" data-workspace="capPanel">
+      <span class="ws-icon" aria-hidden="true">04</span>Capacidad por lámina
+    </button>
+    <div class="ws-sidebar-footer">
+      <div class="ws-sidebar-note">
+        <b>Diseñado para el taller</b>
+        <p>Organiza tus piezas, compara acomodos y documenta tus cortes. Revisa siempre los planos antes de fabricar.</p>
+      </div>
+      <div class="ws-version">NESTING · WORKSPACE</div>
+    </div>
+  </aside>
+  <header id="workspaceTopbar">
+    <button type="button" id="workspaceMenu" aria-label="Abrir menú" aria-expanded="false">☰</button>
+    <div class="ws-breadcrumb"><span>WORKSPACE</span><span class="ws-slash">/</span><strong id="workspaceCrumb">PANEL PRINCIPAL</strong></div>
+    <div class="ws-status">Sistema de optimización</div>
+    <span class="ws-account" aria-hidden="true">NT</span>
+  </header>
   <div id="homeScreen" class="home" hidden>
     <header class="home-topbar">
       <div class="home-brand">
@@ -829,5 +876,6 @@
   </script>
   <script type="module" src="./js/app.js?v=31"></script>
   <script type="module" src="./js/profiles.js?v=5"></script>
+  <script type="module" src="./js/workspace-shell.js?v=1"></script>
 </body>
 </html>
