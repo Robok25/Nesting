@@ -34,12 +34,13 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 
 - Unidades: milímetros o pulgadas, seleccionadas globalmente antes de cargar archivos. Las medidas de lámina, margen y gap deben capturarse en esa misma unidad.
 - El DXF exportado declara la unidad seleccionada en `$INSUNITS` y separa las láminas en el eje X.
-- Se leen LINE, LWPOLYLINE, POLYLINE, CIRCLE y ARC. Las entidades en la capa `BEND` se ignoran.
+- Se leen LINE, LWPOLYLINE, POLYLINE, CIRCLE y ARC. Las entidades en la capa `BEND` se ignoran. Las entidades SPLINE/ELLIPSE/HATCH/INSERT/REGION/SOLID no interpretadas se rechazan: exporta contornos como líneas/arcos/polilíneas.
+- Cuando el DXF declara `$INSUNITS` con pulgadas o milímetros, se verifica que coincida con la unidad del proyecto. Archivos sin declaración requieren revisión manual.
 - Cada archivo debe contener una sola pieza.
 - Los barrenos y recortes interiores se detectan, se descuentan del área y se representan en la vista previa, el PDF y el DXF. **Por seguridad, el motor no acomoda otras piezas dentro de estos huecos**: comprueba colisiones contra el contorno exterior.
 
 Limitaciones de la versión 1:
-- Los arcos "bulge" dentro de polilíneas **no se aceptan** para evitar contornos de corte incorrectos. Convierte estos arcos en entidades ARC antes de importar.
+- Los arcos **bulge** de LWPOLYLINE y POLYLINE se aproximan adaptativamente con una tolerancia nominal de 0.002 unidades DXF. Los arcos ARC/CIRCLE también usan segmentos adaptativos. No es un posprocesador CNC.
 - El motor compara estrategias poligonales y **MaxRects V2**, implementado de nuevo con rectángulos libres maximales, subdivisión completa, eliminación de áreas contenidas y selección global opcional de piezas pendientes. Prioriza menor superficie comercial, número de láminas y compactación del bloque. Es una heurística: **no garantiza el óptimo global**.
 - MaxRects reserva la caja envolvente completa. Funciona especialmente bien con chapas de contorno rectangular, incluso con barrenos, pero **no es un algoritmo NFP** y no coloca piezas dentro de recortes. Para formas irregulares se compara con el motor poligonal anterior.
 - Las rotaciones permitidas siguen siendo las establecidas por el usuario; para piezas iguales, MaxRects V2 evalúa cuánto cabría en filas/columnas antes de elegir su orientación inicial.
@@ -131,3 +132,15 @@ aunque sea mejorado, **no es equivalente a un optimizador NFP**.
 
 Referencias técnicas: SVGnest (https://github.com/Jack000/SVGnest),
 libnest2d (https://github.com/tamasmeszaros/libnest2d).
+
+## Nuevas funciones de proyectos y recuperación
+
+- **Ambos módulos** permiten guardar/abrir proyectos editables en JSON mediante una descarga manual, sin subir archivos a servidores.
+- **Láminas** guarda geometría, unidades, cantidad, material y tipos de hoja; al abrir se exige volver a calcular antes de exportar.
+- **Láminas** exporta CSV con hoja, identificación, ángulo, posición y caja envolvente. El CSV no es una trayectoria de corte.
+- **Láminas** informa la mayor región rectangular libre conservadora, que no equivale necesariamente a un retazo irregular aprovechable.
+- **Perfiles** permite determinar a partir de qué longitud se considerará potencialmente recuperable un sobrante; el valor no cambia el patrón de corte.
+
+## Límites industriales
+
+MaxRects sigue trabajando por cajas envolventes. El motor poligonal complementa el acomodo real, pero no constituye una implementación NFP/IFP completa con booleanas robustas. Tampoco se incluyen trayectorias CAM, corte por línea común o fijación de piezas. Los informes deben verificarse en fabricación antes de ejecutar cortes.
