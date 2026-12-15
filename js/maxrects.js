@@ -110,8 +110,13 @@ function offer(sheet, part, style, cache, repeatCount=1) {
       // Este desempate evita que 4 paneles de 60x40 se giren a 40x60
       // en una lámina 120x80, desperdiciando otra lámina.
       const grid=Math.floor((space.w+EPS)/aw)*Math.floor((space.h+EPS)/ah);
+      const earlier=sheet.items.find(p=>p.uid===part.uid);
+      // Mantener filas consistentes para chapas repetidas. Si la
+      // orientación habitual ya no entra, se permite girar la pieza.
+      const orientationPenalty=earlier && earlier.angle!==v.angle ? 1 : 0;
       const score=sheet.items.length===0&&repeatCount>1
-        ? [-Math.min(repeatCount,grid),...base] : base;
+        ? [-Math.min(repeatCount,grid),...base]
+        : [orientationPenalty,...base];
       if(!best||lexCompare(score,best.score)<0||
         (lexCompare(score,best.score)===0&&v.angle<best.v.angle))
         best={x,y,v,score,part};
@@ -122,7 +127,7 @@ function offer(sheet, part, style, cache, repeatCount=1) {
 function insert(sh,fit) {
   const {x,y,v,part}=fit,g=sh.def.gap||0;
   const translate=poly=>poly.map(([px,py])=>[px+x,py+y]);
-  sh.items.push({name:part.name,area:part.area,angle:v.angle,
+  sh.items.push({uid:part.uid,name:part.name,area:part.area,angle:v.angle,
     poly:translate(v.poly),holes:v.holes.map(translate),
     bb:{minX:x,minY:y,maxX:x+v.w,maxY:y+v.h}});
   sh.usedArea+=part.area;
