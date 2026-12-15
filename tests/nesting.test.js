@@ -274,11 +274,22 @@ test('MaxRects V2: la caja DXF rotada coincide con el contorno exportado',async(
 });
 
 test('MaxRects V2: piezas giradas 45° mantienen su contorno y separación',async()=>{
-  const item=piece('Irregular',[50,25][0],25,7);
+  const item=piece('Panel',50,25,7);
   const defs=[{id:'stock',W:190,H:170,margin:4,gap:3,angles:[0,45,90]}];
   const result=await packRectangles({pieces:[item],defs,order:'global',style:'short'});
   assert.ok(validateNestResult(result,[item]).ok);
   assert.equal(result.sheets.flatMap(s=>s.items).length,7);
   for(const p of result.sheets.flatMap(s=>s.items))
     assert.ok([0,45,90].includes(p.angle));
+});
+
+test('MaxRects V2: contorno cóncavo conserva geometría y no invade vecinos',async()=>{
+  const concave={name:'Escuadra',outer:[[0,0],[70,0],[70,20],[40,20],[40,55],[0,55]],
+    holes:[],area:2800,qty:5};
+  const defs=[{id:'stock',W:220,H:190,margin:5,gap:4,angles:[0,45,90]}];
+  const plan=await packRectangles({pieces:[concave],defs,order:'global',style:'area'});
+  assert.equal(plan.unplaced.length,0);
+  assert.equal(plan.sheets.flatMap(sh=>sh.items).length,5);
+  assert.ok(validateNestResult(plan,[concave]).ok);
+  assert.equal(plan.sheets[0].items[0].poly.length,concave.outer.length);
 });
