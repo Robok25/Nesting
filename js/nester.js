@@ -411,8 +411,13 @@ function bestPlacement(sh, inst, policy = 'bottom-left') {
 async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bottom-left', seed = 1 }) {
   const instances = [];
   for (const pc of pieces) {
+    // Todas las copias de un mismo DXF comparten variantes geométricas
+    // inmutables. Antes se recalculaban las rotaciones diez veces para
+    // diez copias de una misma referencia.
+    const sharedVariants = new Map();
     for (let k = 0; k < pc.qty; k++) {
-      instances.push({ name: pc.name, area: pc.area, outer: pc.outer, holes: pc.holes || [], cache: new Map() });
+      instances.push({ name: pc.name, area: pc.area, outer: pc.outer,
+        holes: pc.holes || [], cache: sharedVariants });
     }
   }
   // Piezas más grandes primero (por el espacio que ocupan en la caja), sin importar el orden de carga
