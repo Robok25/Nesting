@@ -469,6 +469,65 @@ async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bo
 }
 
 
+// Recuperación de láminas parcialmente ocupadas: intenta trasladar TODO
+// el contenido de una lámina a las demás sin alterar los cortes existentes.
+// Los grupos de material/calibre ya vienen separados por la interfaz.
+// La salida se acepta solamente después de validar cantidades y geometría.
+export function consolidateNestPlan(plan, pieces, maxSourcePieces = 24) {
+  if (!plan || plan.unplaced?.length || plan.sheets?.length < 2 ||
+      plan.sheets.length > 8) return plan;
+  const sourceIndexes = plan.sheets.map((sh, i) => ({
+    i, count: sh.items.length,
+    area: sh.items.reduce((sum, item) => sum + item.area, 0),
+  })).filter(x => x.count > 0 && x.count <= maxSourcePieces)
+    .sort((a, b) => a.area - b.area || a.count - b.count)
+    .slice(0, 3);
+  for (const { i: removedIndex } of sourceIndexes) {
+    const removed = plan.sheets[removedIndex];
+    // Ensayar piezas mayores primero y luego geometrías más largas.
+    const methods = [
+      (a, b) => b.area - a.area,
+      (a, b) => {
+        const A = a.bb, B = b.bb;
+        return Math.max(B.maxX-B.minX,B.maxY-B.minY) -
+               Math.max(A.maxX-A.minX,A.maxY-A.minY);
+      },
+    ];
+    for (const ordering of methods) {
+      const targets = plan.sheets.filter((_, j) => j !== removedIndex)
+        .map(sh => {
+          const target = newSheet(sh.def);
+          for (const item of sh.items) addItem(target, item);
+          return target;
+        });
+      let success = true;
+      const moving = [...removed.items].sort(ordering);
+      for (const item of moving) {
+        const inst = { name:item.name, area:item.area, outer:item.poly,
+          holes:item.holes || [], cache:new Map() };
+        let placed = false;
+        // Priorizar las hojas más utilizadas evita fragmentar todas
+        // las hojas existentes al intentar liberar la hoja sobrante.
+        const ranked = [...targets].sort((a,b)=>b.used-a.used);
+        for (const target of ranked) {
+          if (item.area > (target.ctx.W-2*target.ctx.margin)*
+              (target.ctx.H-2*target.ctx.margin)-target.used+1e-7) continue;
+          const fit = bestPlacement(target,inst,'compact');
+          if (fit) { addItem(target,fit); placed = true; break; }
+        }
+        if (!placed) { success = false; break; }
+      }
+      if (!success) continue;
+      const candidate = {sheets:targets.map(sh=>({def:sh.def,items:sh.items})),
+        unplaced:[]};
+      if (validateNestResult(candidate,pieces).ok &&
+          betterNest(candidate,plan)) return candidate;
+    }
+  }
+  return plan;
+}
+
+
 // Se prueban varias disposiciones sin cambiar el flujo de la aplicación.
 // El resultado original siempre compite: jamás se entrega un plan peor según
 // cantidad sin colocar, superficie comprada y número de láminas.
@@ -554,6 +613,7 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
     if (!best || betterNest(candidate, best)) best = candidate;
   }
   if (!best) throw new Error('Ninguna estrategia produjo un plano geométricamente válido.');
+  if (!singlePass && count <= 100) best = consolidateNestPlan(best, pieces);
   const check = validateNestResult(best, pieces);
   if (!check.ok) throw new Error('El plan no pasó la verificación geométrica: ' + check.issues.slice(0, 3).join('; '));
   best.quality = measureNest(best);
