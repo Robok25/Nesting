@@ -339,9 +339,17 @@ function renderResult() {
   out.append(ctl);
   const rows = summaryRows();
   const totalSheets = rows.reduce((a, r) => a + r.sheets.length, 0);
+  const requested = files.filter(f => f.geom && f.qty > 0).reduce((n, f) => n + f.qty, 0);
+  const placed = result.sections.reduce((n, sh) => n + sh.items.length, 0);
+  const complete = result.unplaced.length === 0;
 
   $('summary').replaceChildren(
-    el('p', { className: 'big', textContent: `Láminas necesarias en total: ${totalSheets}` }),
+    el('p', { className: 'big', textContent: complete
+      ? `Láminas necesarias: ${totalSheets} · ${placed} de ${requested} piezas acomodadas`
+      : `Resultado incompleto · ${placed} de ${requested} piezas acomodadas` }),
+    el('p', { className: 'small', textContent: complete
+      ? 'Distribución comparada por consumo de material y compactación. Revisa la vista previa antes de cortar.'
+      : 'Faltan piezas por acomodar. Revisa las medidas disponibles, márgenes y rotaciones antes de fabricar.' }),
     el('table', {}, [
       el('thead', {}, [el('tr', {}, ['Lámina', 'Láminas necesarias', 'Uso', 'Merma'].map((t) => el('th', { textContent: t })))]),
       el('tbody', {}, rows.map((r) =>
@@ -366,7 +374,9 @@ function renderResult() {
       const totalArea = sh.def.W * sh.def.H;
       const usePct = totalArea ? usedArea / totalArea * 100 : 0;
       const wastePct = Math.max(0, 100 - usePct);
-      const heading = el('p', { className: 'small metric', textContent: `Lámina ${i + 1} de ${r.sheets.length} · ${sh.items.length} piezas · Uso ${usePct.toFixed(1)}% · Merma ${wastePct.toFixed(1)}%` });
+      const occupiedW = Math.max(...sh.items.map(it => it.bb.maxX)) - Math.min(...sh.items.map(it => it.bb.minX));
+      const occupiedH = Math.max(...sh.items.map(it => it.bb.maxY)) - Math.min(...sh.items.map(it => it.bb.minY));
+      const heading = el('p', { className: 'small metric', textContent: `Lámina ${i + 1} de ${r.sheets.length} · ${sh.items.length} piezas · Uso ${usePct.toFixed(1)}% · Merma ${wastePct.toFixed(1)}% · Bloque ocupado ${occupiedW.toFixed(1)} × ${occupiedH.toFixed(1)} ${unitLabel()}` });
       sh.items.forEach((it, index) => { it.displayNumber = index + 1; });
       // Agrupa por pieza: número de item y cantidad en esta lámina
       const groups = new Map();
