@@ -40,7 +40,11 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 
 Limitaciones de la versión 1:
 - Los arcos "bulge" dentro de polilíneas **no se aceptan** para evitar contornos de corte incorrectos. Convierte estos arcos en entidades ARC antes de importar.
-- El motor compara estrategias poligonales y MaxRects (espacios libres rectangulares) según el tamaño del lote. Prioriza menor superficie comercial, después el número de láminas y la compactación del bloque ocupado. Para posiciones candidatas busca tanto contactos entre contornos como alineaciones de bordes y vértices. Sigue siendo una heurística: **no garantiza el óptimo global**.
+- El motor compara estrategias poligonales y **MaxRects V2**, implementado de nuevo con rectángulos libres maximales, subdivisión completa, eliminación de áreas contenidas y selección global opcional de piezas pendientes. Prioriza menor superficie comercial, número de láminas y compactación del bloque. Es una heurística: **no garantiza el óptimo global**.
+- MaxRects reserva la caja envolvente completa. Funciona especialmente bien con chapas de contorno rectangular, incluso con barrenos, pero **no es un algoritmo NFP** y no coloca piezas dentro de recortes. Para formas irregulares se compara con el motor poligonal anterior.
+- Las rotaciones permitidas siguen siendo las establecidas por el usuario; para piezas iguales, MaxRects V2 evalúa cuánto cabría en filas/columnas antes de elegir su orientación inicial.
+- La separación (gap) se reserva entre cajas, sin exigir una separación adicional contra el borde de la lámina aparte del margen definido.
+- El módulo Perfiles y su motor 1D permanecen independientes.
 - Antes de mostrar el resultado, el motor comprueba cantidad de piezas, límites de lámina y distancia entre contornos. Si una verificación falla, no se habilita la exportación de ese cálculo.
 
 ## Privacidad
@@ -96,3 +100,10 @@ MIT. Ver `LICENSE`.
 ### Límite de uso
 
 Comprueba el DXF exportado y las separaciones de corte antes de enviar un trabajo a producción. Los resultados son aproximaciones de acomodo y no incluyen trayectorias de máquina, entradas de corte ni condiciones específicas de manufactura.
+
+### Referencias del diseño del motor rectangular
+
+- Jukka Jylänki, *A Thousand Ways to Pack the Bin* (2010), estructuras Maximal Rectangles y heurísticas BSSF/BAF/BL: https://github.com/juj/RectangleBinPack
+- SVGnest (referencia **diferente** para geometría irregular NFP y optimización global): https://github.com/Jack000/SVGnest
+
+La implementación MaxRects V2 del repositorio es propia; no se copia código de las bibliotecas citadas. Las pruebas automatizadas cubren retículas exactas, márgenes, separación positiva/cero, barrenos, conservación de geometría y lotes mixtos reproducibles. Las pruebas en DXF industriales reales siguen siendo necesarias antes de afirmar resultados equivalentes a un software CAM.
