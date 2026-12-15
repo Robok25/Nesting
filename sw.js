@@ -13,6 +13,7 @@ const ASSETS = [
   './js/compact-plan.js',
   './js/contour-search.js',
   './js/nfp-convex.js',
+  './js/nfp-concave.js',
   './js/remnant-inventory.js',
   './js/cut-preparation.js',
   './js/profiles.js',
