@@ -3,7 +3,8 @@
 // Barrenos y contornos interiores cerrados se conservan como huecos. Los arcos "bulge" se aproximan como segmentos rectos.
 
 const EPS = 0.01;
-const SEG = 48;
+const CHORD_TOL = 0.002; // tolerancia máxima de aproximación en unidad DXF
+const MAX_ARC_SEGMENTS = 4096;
 const SKIP_LAYERS = ['BEND'];
 
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < EPS;
@@ -32,6 +33,15 @@ function inside(pt, poly) {
   return c;
 }
 
+// El código DXF $INSUNITS puede estar ausente (0=sin unidad).
+// La unidad explícita solo se usa para advertir al usuario.
+export function inspectDXFUnits(text) {
+  const header=text.slice(0,Math.min(text.length,500000));
+  const match=header.match(/(?:^|\r?\n)\s*9\s*\r?\n\s*\$INSUNITS\s*\r?\n\s*70\s*\r?\n\s*(\d+)\s*(?:\r?\n|$)/i);
+  if(!match)return {code:0,unit:null};
+  const code=Number(match[1]);
+  return {code,unit:code===1?'in':code===4?'mm':null};
+}
 export function parseDXF(text) {
   const raw = text.split(/\r?\n/);
   const pairs = [];
@@ -59,10 +69,15 @@ export function parseDXF(text) {
 
   const open = [];
   const closed = [];
+  const unsupported = new Set(['SPLINE','ELLIPSE','HATCH','INSERT','REGION','SOLID','3DSOLID','MLINE']);
   for (let i = 0; i < ents.length; i++) {
     const e = ents[i];
     const layer = (e.data.find((p) => p.c === 8)?.v || '0').toUpperCase();
     if (SKIP_LAYERS.includes(layer)) continue;
+    if (unsupported.has(e.type)) {
+      throw new Error('El DXF utiliza ' + e.type +
+        ', que no se interpreta como contorno de corte. Convierte esa geometría a líneas/arcos/polilíneas cerradas.');
+    }
 
     // POLYLINE/VERTEX/SEQEND es la representación clásica de polilíneas DXF.
     if (e.type === 'POLYLINE') {
@@ -169,7 +184,13 @@ function toPath({ type, data: d }) {
 function arcPts(cx, cy, r, a0, a1) {
   let end = a1;
   if (end <= a0) end += 360;
-  const n = Math.max(8, Math.ceil((SEG * (end - a0)) / 360));
+  if(!(Number.isFinite(r)&&r>0))throw new Error('Arco o círculo con radio inválido.');
+  const total=(end-a0)*Math.PI/180;
+  const tol=Math.min(CHORD_TOL,r/4);
+  const step=2*Math.acos(Math.max(-1,Math.min(1,1-tol/r)));
+  const n=Math.max(8,Math.ceil(total/step));
+  if(n>MAX_ARC_SEGMENTS)
+    throw new Error('Curva DXF demasiado extensa para aproximar con precisión. Simplifica o divide el arco.');
   const pts = [];
   for (let i = 0; i <= n; i++) {
     const a = ((a0 + ((end - a0) * i) / n) * Math.PI) / 180;
