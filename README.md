@@ -154,3 +154,27 @@ MaxRects sigue trabajando por cajas envolventes. El motor poligonal complementa 
 - Los proyectos guardados se mantienen localmente en JSON, y los contornos DXF no se transfieren automáticamente a GitHub ni a otros servicios.
 
 **No está implementado:** optimización exacta NFP/IFP para contornos arbitrarios, inventario persistente multiusuario de retazos ni programación CNC. Esta versión es un planificador con validaciones geométricas; requiere revisión humana antes de fabricar.
+
+## Preparación geométrica avanzada y retazos (diciembre de 2026)
+
+### Láminas: NFP y contacto de contornos
+
+La nueva búsqueda añade una **frontera No-Fit Polygon exacta para parejas de contornos convexos**, calculada por suma de Minkowski de vértices y casco convexo; después verifica la separación real. En formas cóncavas explora contactos de segmentos y vértices y valida el contorno, pero **no implementa un NFP cóncavo completo**. MaxRects compite como alternativa conservadora por cajas envolventes. La selección final se verifica antes de mostrar o exportar.
+
+No se promete un óptimo global: comparar múltiples órdenes y técnicas sigue siendo heurístico y puede requerir validación comparativa con software industrial para trabajos difíciles.
+
+### Inventario de retazos rectangulares
+
+- Después de un nesting completo, descargar **Guardar inventario de retazos** crea un archivo `nesting_inventario_retazos.json`, sin enviar geometría a la nube.
+- Cada lámina contribuye como máximo con **una** región rectangular libre. Rectángulos libres máximos pueden superponerse; registrar varios de la misma lámina como retazos independientes falsearía el inventario.
+- El inventario descargado está **sin verificar**. Antes de volver a usar un retazo, el usuario debe comprobar físicamente que el rectángulo existe, medirlo y marcar la casilla de confirmación al importar.
+- La importación añade hojas limitadas a la **cantidad disponible**, no permite utilizar infinitas copias de cada retazo.
+- El valor de inventario es un archivo JSON exportable/importable, **no** sincroniza existencias entre usuarios, almacenes ni proyectos.
+
+### Preparación de corte no ejecutable
+
+- **Orden de corte CSV** recomienda terminar todos los recortes interiores de una pieza antes de liberar su exterior. El DXF también coloca entidades de barrenos antes de exteriores como recomendación, pero los programas CAM pueden reordenarlas.
+- **No es código G/M ejecutable**. No se emiten G-code, M-code, comandos de antorcha, velocidades, alturas, compensaciones de herramienta, entradas/salidas, microjuntas ni secuencias de cabezal: todo ello depende de máquina, controlador, proceso y plan de seguridad.
+- Verificar el DXF importado en CAM, compensación de kerf, altura de corte, origen, placas, soportes y sentido de las trayectorias antes de usar en una máquina real.
+
+Referencias: SVGnest (NFP y búsqueda global) https://github.com/Jack000/SVGnest y LinuxCNC, programación de G-code y compensaciones https://linuxcnc.org/docs/stable/html/gcode/g-code.html.
