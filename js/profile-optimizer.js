@@ -3,8 +3,14 @@ import { optimizeMultipleStocks } from './profile-multi-stock.js';
 // BFD como solución inicial; para lotes pequeños realiza una búsqueda
 // acotada para intentar reducir el número de barras.
 export function optimizeProfile(p) {
-  if (Array.isArray(p.stockLengths) && p.stockLengths.some(v=>Number.isFinite(v)&&v>0&&Math.abs(v-p.stockLength)>1e-7))
-    return optimizeMultipleStocks(p);
+  if (Array.isArray(p.stockLengths) && p.stockLengths.some(v=>Number.isFinite(v)&&v>0&&Math.abs(v-p.stockLength)>1e-7)) {
+    const original=optimizeProfile({...p,stockLengths:[]});
+    const mixed=optimizeMultipleStocks(p);
+    // Nunca entregar una compra más grande que la solución anterior.
+    return mixed.gross<original.gross-1e-7 ||
+      (Math.abs(mixed.gross-original.gross)<1e-7&&mixed.bars.length<original.bars.length)
+      ? mixed : original;
+  }
   const expanded = [];
   for (const cut of p.cuts) {
     for (let i = 0; i < cut.qty; i++) {
