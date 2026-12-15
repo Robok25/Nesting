@@ -401,7 +401,7 @@ function bestPlacement(sh, inst, policy = 'bottom-left') {
 
 // pieces: [{ name, outer, holes, area, qty }]   defs: [{ id, W, H, margin, gap, angles }]
 // Devuelve sheets: [{ def, items }] y unplaced: nombres de piezas que no caben.
-async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bottom-left' }) {
+async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bottom-left', seed = 1 }) {
   const instances = [];
   for (const pc of pieces) {
     for (let k = 0; k < pc.qty; k++) {
@@ -415,6 +415,23 @@ async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bo
   else if (order === 'small-first') instances.sort((a, b) => a.area - b.area || space(b) - space(a));
   else if (order === 'longest') instances.sort((a, b) => { const x = bbox(a.outer), y = bbox(b.outer); return Math.max(y.maxX - y.minX, y.maxY - y.minY) - Math.max(x.maxX - x.minX, x.maxY - x.minY) || b.area - a.area; });
   else instances.sort((a, b) => b.area - a.area);
+  if (order === 'perturbed') {
+    // La clasificación por área es una solución local. Explorar
+    // permutaciones cercanas permite probar otras piezas en huecos
+    // residuales sin obligar al usuario a elegir estrategias.
+    let state = seed >>> 0;
+    const random = () => {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      return state / 4294967296;
+    };
+    // Perturbación restringida para conservar piezas mayores al inicio
+    // y no degradar en exceso el rendimiento de la búsqueda.
+    const window = Math.max(2, Math.min(9, Math.ceil(instances.length / 5)));
+    for (let k = instances.length - 1; k > 0; k--) {
+      const j = Math.max(0, k - Math.floor(random() * (window + 1)));
+      [instances[k], instances[j]] = [instances[j], instances[k]];
+    }
+  }
 
   const sheets = [];
   const unplaced = [];
@@ -468,6 +485,18 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
   }
   if (!singlePass && count <= 40) {
     strategies.push({ order: 'small-first', policy: 'bottom-left', defs: byArea });
+  }
+  // Multiarranque específico de contornos: MaxRects no puede explotar
+  // entrantes y recortes. Aplicar unas pocas permutaciones de piezas
+  // directamente al motor poligonal mantiene acotado el tiempo.
+  const contourTrials = singlePass ? 0 : count <= 20 ? 5 : count <= 50 ? 3 : count <= 90 ? 1 : 0;
+  for (let seed = 1; seed <= contourTrials; seed++) {
+    strategies.push({
+      order: 'perturbed',
+      policy: seed % 2 ? 'compact' : 'bottom-left',
+      seed: seed * 104729,
+      defs: byArea,
+    });
   }
   // MaxRects es especialmente apropiado para chapas y piezas con
   // envolventes rectangulares: evalúa ocupación por espacios libres.
@@ -567,10 +596,17 @@ export function validateNestResult(plan, pieces) {
   const expected = new Map();
   for (const p of pieces) expected.set(p.name, (expected.get(p.name) || 0) + p.qty);
   const counted = new Map();
+  const inventory = new Map();
   for (const name of plan.unplaced) counted.set(name, (counted.get(name) || 0) + 1);
   for (let si = 0; si < plan.sheets.length; si++) {
     const sh = plan.sheets[si];
     const d = sh.def, gap = Math.max(d.gap, 0);
+    if (Number.isInteger(d.available)) {
+      const key = String(d.id);
+      const used = (inventory.get(key) || 0) + 1;
+      inventory.set(key, used);
+      if (used > d.available) issues.push('Inventario de láminas excedido: ' + key);
+    }
     for (let i = 0; i < sh.items.length; i++) {
       const a = sh.items[i];
       counted.set(a.name, (counted.get(a.name) || 0) + 1);
