@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nestGroup, validateNestResult } from '../js/nester.js';
+import { nestGroup, validateNestResult, consolidateNestPlan } from '../js/nester.js';
 import { contourContactPositions } from '../js/contour-search.js';
 import { isConvex, convexNoFitPolygon, convexNfpCandidates } from '../js/nfp-convex.js';
 import { triangulateSimplePolygon, concaveNfpCandidates } from '../js/nfp-concave.js';
@@ -121,4 +121,37 @@ test('motor poligonal multiarranque: no empeora cantidad de láminas ni geometr�
   assert.ok(validateNestResult(optimized,parts).ok);
   assert.equal(optimized.unplaced.length,0);
   assert.ok(optimized.sheets.length<=baseline.sheets.length);
+});
+
+test('consolidación recupera una lámina poco usada sin perder contornos',()=>{
+  const mk=(name,x,y)=>({
+    name,area:400,angle:0,
+    poly:[[x,y],[x+20,y],[x+20,y+20],[x,y+20]],
+    holes:[],bb:{minX:x,minY:y,maxX:x+20,maxY:y+20},
+  });
+  const d=stock({W:100,H:100,margin:2,gap:2});
+  const separate={sheets:[{def:d,items:[mk('A',2,2)]},
+    {def:d,items:[mk('B',40,40)]}],unplaced:[]};
+  const parts=[rect('A',20,20),rect('B',20,20)];
+  assert.ok(validateNestResult(separate,parts).ok);
+  const improved=consolidateNestPlan(separate,parts);
+  assert.equal(improved.sheets.length,1);
+  assert.equal(improved.unplaced.length,0);
+  assert.ok(validateNestResult(improved,parts).ok);
+  assert.equal(separate.sheets.length,2,'No debe alterar el resultado de entrada');
+});
+test('consolidación no promete recuperar láminas cuando geométricamente es imposible',()=>{
+  const mk=(name,x,y)=>({
+    name,area:3600,angle:0,
+    poly:[[x,y],[x+60,y],[x+60,y+60],[x,y+60]],
+    holes:[],bb:{minX:x,minY:y,maxX:x+60,maxY:y+60},
+  });
+  const d=stock({W:100,H:100,margin:1,gap:2});
+  const source={sheets:[{def:d,items:[mk('A',1,1)]},
+    {def:d,items:[mk('B',1,1)]}],unplaced:[]};
+  const parts=[rect('A',60,60),rect('B',60,60)];
+  assert.ok(validateNestResult(source,parts).ok);
+  const result=consolidateNestPlan(source,parts);
+  assert.equal(result.sheets.length,2);
+  assert.ok(validateNestResult(result,parts).ok);
 });
