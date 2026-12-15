@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --check js/app.js && node --check js/profiles.js && node --check js/dxf.js && node --check js/nester.js && node --check js/maxrects.js && node --check js/nest-quality.js && node --check js/project-io.js && node --check js/compact-plan.js && node --check js/contour-search.js && node --check js/remnant-inventory.js && node --check js/cut-preparation.js && node --check js/profile-optimizer.js && node --check js/profile-multi-stock.js && node --test"
+    "test": "node --check js/app.js && node --check js/profiles.js && node --check js/dxf.js && node --check js/nester.js && node --check js/maxrects.js && node --check js/nest-quality.js && node --check js/project-io.js && node --check js/compact-plan.js && node --check js/contour-search.js && node --check js/nfp-convex.js && node --check js/remnant-inventory.js && node --check js/cut-preparation.js && node --check js/profile-optimizer.js && node --check js/profile-multi-stock.js && node --test"
   }
 }
