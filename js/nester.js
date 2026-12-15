@@ -378,14 +378,14 @@ function betterPlan(a, b) {
     (Math.abs(x.stockArea - y.stockArea) <= EPS && x.count < y.count)));
 }
 
-export async function nestGroup({ pieces, defs, onProgress }) {
+export async function nestGroup({ pieces, defs, onProgress, singlePass = false }) {
   const count = pieces.reduce((total, p) => total + p.qty, 0);
   const strategies = [{ order: 'area', defs }];
   // Limitar el esfuerzo para preservar la respuesta en equipos modestos.
-  if (count <= 200) {
+  if (!singlePass && count <= 200) {
     strategies.push({ order: 'envelope', defs: [...defs].sort((a, b) => a.W * a.H - b.W * b.H) });
   }
-  if (count <= 70) {
+  if (!singlePass && count <= 70) {
     strategies.push({ order: 'small-first', defs: [...defs].sort((a, b) => a.W * a.H - b.W * b.H) });
   }
   let best = null;
