@@ -2,6 +2,8 @@ import { parseDXF, inspectDXFUnits } from './dxf.js';
 import { nestGroup, centroid } from './nester.js';
 import { createSheetProject, readSheetProject, projectFilename } from './project-io.js';
 import { freeRectangles } from './nest-quality.js';
+import { makeRemnantInventory, readRemnantInventory, remnantToSheetDefs } from './remnant-inventory.js';
+import { prepareCutSequence, cutSequenceCSV } from './cut-preparation.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -101,6 +103,10 @@ function invalidateSheetResult() {
   $('exportDxf').disabled = true;
   $('exportCutList').disabled = true;
   $('exportRemnants').disabled = true;
+  $('saveRemnantInventory').disabled = true;
+  $('cutSequence').disabled = true;
+  $('saveRemnantInventory').disabled = true;
+  $('cutSequence').disabled = true;
   $('summary').replaceChildren();
   $('results').replaceChildren();
   $('pdfStatus').textContent = 'Se modificaron las entradas. Vuelve a calcular para exportar un plano actualizado.';
@@ -208,6 +214,56 @@ $('exportRemnants').addEventListener('click',()=>{
   }
   const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   downloadLocal(csv,'nesting_retasos_rectangulares.csv','text/csv;charset=utf-8');
+});
+
+// Inventario explícito de retazos. No se almacena permanentemente
+// ni se marcan como verificados retazos sin confirmación del operario.
+$('saveRemnantInventory').addEventListener('click',()=>{
+  if(!result||result.unplaced.length)return;
+  const min=unitMode==='in'?3:75;
+  const inventory=makeRemnantInventory(result.sections,unitMode,min,min);
+  if(!inventory.items.length) {
+    $('pdfStatus').textContent='No se detectaron retazos rectangulares de tamaño suficiente.';
+    return;
+  }
+  downloadLocal(JSON.stringify(inventory,null,2),
+    'nesting_inventario_retazos.json','application/json');
+  $('pdfStatus').textContent='Inventario descargado. Verifica y mide físicamente cada retazo antes de reutilizarlo.';
+});
+$('importRemnants').addEventListener('click',()=>$('remnantFile').click());
+$('remnantFile').addEventListener('change',async(e)=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file)return;
+  if(file.size>3*1024*1024) {
+    $('remnantStatus').textContent='Inventario demasiado grande.';return;
+  }
+  try{
+    const data=readRemnantInventory(JSON.parse(await file.text()));
+    if(!$('confirmRemnantMeasurements').checked)
+      throw new Error('Marca la confirmación después de medir físicamente todos los retazos.');
+    const verified={...data,items:data.items.map(i=>({...i,verified:true}))};
+    const imported=remnantToSheetDefs(verified,nextId,unitMode);
+    if(!imported.length)throw new Error('El inventario no tiene retazos.');
+    // Se exige verificación en el JSON para impedir cortar con medidas
+    // estimadas automáticamente que aún no se han contrastado.
+    const existing=new Set(defs.filter(d=>d.remnantId).map(d=>d.remnantId));
+    const fresh=imported.filter(d=>!existing.has(d.remnantId));
+    if(!fresh.length)throw new Error('Estos retazos ya están cargados.');
+    for(const def of fresh)def.id=nextId++;
+    defs.push(...fresh);
+    invalidateSheetResult();
+    renderDefs();
+    $('remnantStatus').textContent=fresh.length+' retazo(s) importados. Cada uno tiene cantidad disponible limitada.';
+  }catch(err){$('remnantStatus').textContent='No se importó: '+err.message;}
+});
+$('cutSequence').addEventListener('click',()=>{
+  if(!result||result.unplaced.length)return;
+  try{
+    const operations=prepareCutSequence(result.sections);
+    downloadLocal(cutSequenceCSV(operations,unitMode),
+      'nesting_orden_corte.csv','text/csv;charset=utf-8');
+    $('pdfStatus').textContent='Secuencia geométrica guardada: interiores antes de exteriores. No es G-code CNC.';
+  }catch(err){$('pdfStatus').textContent='No se generó la secuencia: '+err.message;}
 });
 
 // ---------- Aplicar material o calibre a todas las piezas ----------
@@ -330,7 +386,9 @@ function renderDefs() {
     angles.addEventListener('change', () => { d.angles = angles.value; invalidateSheetResult(); });
     box.append(
       el('div', { className: 'defcard' }, [
-        el('div', { className: 'defhead', textContent: `Lámina tipo ${i + 1}` }),
+        el('div', { className: 'defhead', textContent:
+          d.origin === 'retazo' ? `Retazo ${d.remnantId} · disponible ${d.available}`
+          : `Lámina tipo ${i + 1}` }),
         el('div', { className: 'grid' }, [
           el('label', {}, [el('span', { textContent: 'Material' }), dropdown(d.material, MATERIAL_OPTIONS, (v) => (d.material = v), 'Material...')]),
           el('label', {}, [el('span', { textContent: 'Calibre' }), dropdown(d.calibre, CALIBRE_OPTIONS, (v) => (d.calibre = v), 'Calibre...')]),
@@ -339,6 +397,9 @@ function renderDefs() {
           el('label', {}, [el('span', { textContent: `Margen (${unitLabel()})` }), input('number', d.margin, (v) => (d.margin = v), { min: 0, step: 'any' })]),
           el('label', {}, [el('span', { textContent: `Gap (${unitLabel()})` }), input('number', d.gap, (v) => (d.gap = v), { min: 0, step: 'any' })]),
           el('label', {}, [el('span', { textContent: 'Rotaciones' }), angles]),
+          ...(d.origin === 'retazo' ? [el('p', { className: 'small', textContent:
+            'Retazo rectangular verificado · cantidad disponible: '+d.available+
+            ' · el margen físico ya está descontado en sus medidas.' })] : []),
         ]),
         el('button', {
           className: 'danger small',
@@ -365,7 +426,8 @@ function validate() {
     }
   }
   for (const d of defs) {
-    if (!(d.W > 0 && d.H > 0) || !(d.margin >= 0) || !(d.gap >= 0)) {
+    if (!(d.W > 0 && d.H > 0) || !(d.margin >= 0) || !(d.gap >= 0) ||
+      (d.available !== undefined && (!Number.isInteger(d.available)||d.available<1))) {
       return `Revisa las medidas de la lámina ${d.material || ''} ${d.calibre || ''}.`;
     }
   }
@@ -527,6 +589,8 @@ function renderResult() {
   $('exportDxf').disabled = !complete;
   $('exportCutList').disabled = !complete;
   $('exportRemnants').disabled = !complete;
+  $('saveRemnantInventory').disabled = !complete;
+  $('cutSequence').disabled = !complete;
   $('finalize').disabled = !complete;
   showPanel('resultPanel');
 }
@@ -934,8 +998,10 @@ function exportDXF() {
     addText(offsetX, H + (unitMode === 'in' ? 1 : 25), unitMode === 'in' ? 0.18 : 4.5,
       `LAMINA ${sheetIndex + 1} | ${sh.def.material} | ${sh.def.calibre} | ${W} x ${H} ${unitLabel()}`);
     sh.items.forEach((it, index) => {
-      addPolyline(it.poly, 'PARTS', offsetX);
+      // Orden de entidades sugerido: recortes interiores antes del
+      // exterior. Los CAM pueden reordenar entidades al importar DXF.
       (it.holes || []).forEach((hole) => addPolyline(hole, 'HOLES', offsetX));
+      addPolyline(it.poly, 'PARTS', offsetX);
       const [cx, cy] = centroid(it.poly);
       const labelHeight = Math.max(Math.min(W, H) * 0.012, unitMode === 'in' ? 0.08 : 2.5);
       addText(offsetX + cx, cy, labelHeight, `${index + 1} - ${it.name}`);

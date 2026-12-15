@@ -42,9 +42,14 @@ function normalizeDef(def) {
   const angles=String(def.angles);
   if(!['0,90','0,45,90'].includes(angles))
     throw new Error('Rotaciones no admitidas.');
+  const available=def.available===undefined?undefined:Number(def.available);
+  if(available!==undefined&&(!Number.isSafeInteger(available)||available<1||available>1000))
+    throw new Error('Cantidad de láminas disponibles inválida.');
   return {id:Number.isSafeInteger(def.id)?def.id:0,
     material:text(def.material),calibre:text(def.calibre),
-    W,H,margin,gap,angles};
+    W,H,margin,gap,angles,available,
+    origin:def.origin==='retazo'?'retazo':undefined,
+    remnantId:def.remnantId?text(def.remnantId):undefined};
 }
 export function createSheetProject({unit,meta,parts,defs}) {
   if(!['mm','in'].includes(unit))throw new Error('Unidad inválida.');

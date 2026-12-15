@@ -194,9 +194,10 @@ function chooseNext(sheet, pending, style, order, cache) {
   }
   return choice;
 }
-function selectNewSheet(pending,defs,style,cache) {
+function selectNewSheet(pending,defs,style,cache,opened) {
   let choice=null;
   for(const def of defs) {
+    if(Number.isInteger(def.available)&&opened.filter(s=>s.def.id===def.id).length>=def.available)continue;
     const sh=startSheet(def);
     if(!sh)continue;
     let largest=0,first=null;
@@ -237,7 +238,7 @@ export async function packRectangles({pieces,defs,order='area',style='short',see
         { target=sheet; next=c; }
     }
     if(!next) {
-      const sheet=selectNewSheet(pending,defs,style,cache);
+      const sheet=selectNewSheet(pending,defs,style,cache,sheets);
       if(!sheet) {
         unplaced.push(...pending.map(p=>p.name));
         done+=pending.length;

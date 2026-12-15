@@ -4,6 +4,9 @@
 import { packRectangles } from './maxrects.js';
 import { betterNest, measureNest } from './nest-quality.js';
 import { compactPlan } from './compact-plan.js';
+import { contourContactPositions } from './contour-search.js';
+import { isConvex, convexNfpCandidates } from './nfp-convex.js';
+import { concaveNfpCandidates } from './nfp-concave.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -328,6 +331,32 @@ function findPosition(sh, v, policy = 'bottom-left') {
       if (tries > 3500) break;
     }
   }
+  // Explorar contactos de contorno sobre piezas ya colocadas. Esto
+  // permite que un entrante real reciba una pieza menor incluso cuando
+  // los rectángulos envolventes se solaparían.
+  if (sh.items.length<=45 && v.poly.length<=240) {
+    let extra=0;
+    const nearby=refs.slice(-24);
+    for(const it of nearby){
+      const points=contourContactPositions(v.poly,it.poly,g,320);
+      // Si ambos contornos son convexos, añadir la frontera de
+      // No-Fit Polygon exacta (Minkowski F + -M). Para cóncavos,
+      // conservar la búsqueda de contactos y el filtro de colisión.
+      if(isConvex(v.poly)&&isConvex(it.poly) &&
+        v.poly.length*it.poly.length<=30000) {
+        points.push(...convexNfpCandidates(it.poly,v.poly,g));
+      } else if (v.poly.length <= 24 && it.poly.length <= 24) {
+        // Contornos cóncavos simples: fronteras de la unión de sumas
+        // triangulares, filtradas por el verificador geométrico.
+        points.push(...concaveNfpCandidates(it.poly,v.poly,g,280));
+      }
+      for(const [x,y] of points){
+        if(++extra>2700)break;
+        evaluate(x,y);
+      }
+      if(extra>2700)break;
+    }
+  }
   if (!candidates.length) return null;
   candidates.sort((a, b) => a.score - b.score || a.y - b.y || a.x - b.x);
 
@@ -404,6 +433,7 @@ async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bo
 
     if (!placed) {
       for (const def of defs) {
+        if (Number.isInteger(def.available) && sheets.filter(sh=>sh.def.id===def.id).length>=def.available) continue;
         const sh = newSheet(def);
         const pl = bestPlacement(sh, inst, policy);
         if (pl) { addItem(sh, pl); sheets.push(sh); placed = true; break; }
