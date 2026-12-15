@@ -770,6 +770,12 @@
 
     <section class="p-card">
       <h2>Datos del proyecto</h2>
+      <div class="p-actions" style="margin:9px 0 16px;flex-wrap:wrap">
+        <button type="button" id="saveProfileProject" class="p-button p-button-outline">Guardar proyecto editable</button>
+        <button type="button" id="loadProfileProject" class="p-button p-button-outline">Abrir proyecto</button>
+        <input id="profileProjectFile" type="file" accept=".json,application/json" hidden>
+        <span id="profileProjectStatus" class="p-note" role="status" aria-live="polite"></span>
+      </div>
       <div class="p-grid p-grid-project">
         <label class="p-field"><span>Nombre del proyecto</span><input id="profileProject" type="text" placeholder="Ej. Estructura transportadora"></label>
         <label class="p-field"><span>Nombre del ensamble</span><input id="profileAssembly" type="text" placeholder="Ej. Bastidor principal"></label>
