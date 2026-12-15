@@ -502,8 +502,19 @@ function interiorsOverlap(A, B) {
     for (let j=0;j<B.length;j++)
       if (segInter(A[i], A[(i+1)%A.length], B[j], B[(j+1)%B.length])) return true;
   if (A.some(p=>strictInside(p,B)) || B.some(p=>strictInside(p,A))) return true;
-  return (strictInside(centroid(A),A) && strictInside(centroid(A),B)) ||
-    (strictInside(centroid(B),B) && strictInside(centroid(B),A));
+  if ((strictInside(centroid(A),A) && strictInside(centroid(A),B)) ||
+      (strictInside(centroid(B),B) && strictInside(centroid(B),A))) return true;
+  // Las piezas pueden solaparse con todas sus esquinas sobre bordes
+  // (dos rectángulos desplazados horizontalmente). Examinar el centro
+  // de la intersección de sus cajas evita ese falso negativo.
+  const a=bbox(A), b=bbox(B);
+  const left=Math.max(a.minX,b.minX), right=Math.min(a.maxX,b.maxX);
+  const bottom=Math.max(a.minY,b.minY), top=Math.min(a.maxY,b.maxY);
+  if (right-left>1e-7 && top-bottom>1e-7) {
+    const p=[(left+right)/2,(bottom+top)/2];
+    if (strictInside(p,A) && strictInside(p,B)) return true;
+  }
+  return false;
 }
 
 // Comprobación independiente del plan antes de permitir usarlo en fabricación.
