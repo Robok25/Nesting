@@ -189,3 +189,55 @@ test('gap cero: se rechazan dos piezas superpuestas', () => {
       {name:'B',poly:b,bb:{minX:5,minY:0,maxX:15,maxY:10}}]}],unplaced:[]};
   assert.equal(validateNestResult(plan,[{name:'A',qty:1},{name:'B',qty:1}]).ok,false);
 });
+
+test('MaxRects V2: prioriza rellenar una sola hoja en retícula de 6 paneles', async () => {
+  const items=[piece('Panel A',100,80,6)];
+  const defs=[{id:'comercial',W:300,H:160,margin:0,gap:0,angles:[0,90]}];
+  for(const style of ['short','area','compact']) {
+    const r=await packRectangles({pieces:items,defs,order:'global',style});
+    assert.equal(r.unplaced.length,0);
+    assert.equal(r.sheets.length,1);
+    assert.ok(validateNestResult(r,items).ok);
+  }
+});
+
+test('MaxRects V2: respeta gap y márgenes en extremos de hoja', async () => {
+  const items=[piece('Panel',40,20,6)];
+  const defs=[{id:'material',W:135,H:60,margin:2,gap:3,angles:[0]}];
+  const r=await packRectangles({pieces:items,defs,order:'global'});
+  assert.ok(validateNestResult(r,items).ok);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,6);
+});
+
+test('MaxRects V2: no pierde piezas al alternar tamaños y orientaciones', async () => {
+  const items=[piece('Larga',120,30,3),piece('Media',65,45,4),
+    piece('Corta',25,20,7),piece('Cuadrada',40,40,2)];
+  const defs=[{id:'hoja',W:350,H:270,margin:5,gap:3,angles:[0,90]}];
+  const r=await packRectangles({pieces:items,defs,order:'global',style:'short'});
+  assert.ok(validateNestResult(r,items).ok);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,16);
+});
+
+test('MaxRects V2: no modifica los contornos DXF originales',async()=>{
+  const p=piece('Chapa',90,40,3);
+  p.holes=[[[10,10],[20,10],[20,20],[10,20]]];
+  const snapshot=JSON.stringify(p);
+  const defs=[{id:'hoja',W:250,H:150,margin:3,gap:2,angles:[0,90]}];
+  const r=await packRectangles({pieces:[p],defs,order:'global'});
+  assert.equal(JSON.stringify(p),snapshot);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,3);
+  assert.ok(validateNestResult(r,[p]).ok);
+});
+
+test('MaxRects V2: resultado reproducible y sin pérdida de piezas por formato', async()=>{
+  const pieces=[piece('A',48,67,5),piece('B',70,22,7),piece('C',31,39,4)];
+  const defs=[
+    {id:'grande',W:270,H:180,margin:2,gap:2,angles:[0,90]},
+    {id:'pequeña',W:160,H:130,margin:2,gap:2,angles:[0,90]},
+  ];
+  const a=await packRectangles({pieces,defs,order:'global'});
+  const b=await packRectangles({pieces,defs,order:'global'});
+  const signature=r=>r.sheets.map(s=>[s.def.id,s.items.map(p=>[p.name,p.angle,p.bb])]);
+  assert.deepEqual(signature(a),signature(b));
+  assert.ok(validateNestResult(a,pieces).ok);
+});
