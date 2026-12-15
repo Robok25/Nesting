@@ -1,6 +1,6 @@
 // Cachea la app como respaldo offline. Intenta siempre la red primero para que las
 // actualizaciones lleguen. Los DXF y los cálculos nunca se guardan.
-const CACHE = 'nesting-v27';
+const CACHE = 'nesting-v28';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './js/maxrects.js',
   './js/nest-quality.js',
   './js/project-io.js',
+  './js/compact-plan.js',
   './js/profiles.js',
   './js/profile-optimizer.js',
   './js/profiles.js?v=3',
