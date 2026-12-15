@@ -25,7 +25,7 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 
 - Las longitudes se convierten a milímetros internamente.
 - Se descuenta una pasada de kerf por cada pieza. Los despuntes se capturan como longitud total perdida por extremo, incluyendo el kerf de esa operación.
-- La optimización utiliza **Best Fit Decreasing (BFD)**: ordena las piezas de mayor a menor y las asigna a la barra abierta que deja el menor sobrante. Es una heurística y no garantiza el óptimo matemático global.
+- La optimización parte de **Best Fit Decreasing (BFD)** y, para lotes de hasta 16 cortes, realiza una búsqueda acotada que puede reducir el número de barras. La búsqueda tiene un límite de exploración y no garantiza el óptimo global en todos los casos.
 - El sobrante final se reporta por separado; no se clasifica automáticamente como chatarra ni se suma al kerf.
 - El módulo trabaja con una longitud comercial por tipo de perfil y no interpreta geometría de la sección ni calcula costos.
 - Los datos permanecen en memoria durante la sesión, igual que los datos del módulo de láminas.
