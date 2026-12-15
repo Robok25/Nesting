@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { nestGroup, polyDistance } from '../js/nester.js';
 import { parseDXF } from '../js/dxf.js';
+import { optimizeProfile } from '../js/profile-optimizer.js';
 
 const rectangle = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
 const def = (id, w, h) => ({ id, W: w, H: h, margin: 0, gap: 1, angles: [0, 90] });
@@ -65,4 +66,32 @@ test('rechaza arcos bulge sin interpolación para evitar cortes equivocados', ()
 
 test('rechaza contornos DXF autointersecados', () => {
   assert.throws(() => parseDXF(dxf([[0, 0], [20, 20], [0, 20], [20, 0]])), /contorno|área/i);
+});
+
+test('perfiles: respeta kerf y despuntes, y conserva balance material', () => {
+  const r = optimizeProfile({
+    family: 'PTR rectangular', section: '2 x 1', material: 'A36',
+    stockLength: 6000, kerf: 3, trimStart: 10, trimEnd: 10,
+    cuts: [{ name: 'Travesaño', length: 1500, qty: 6 }],
+  });
+  assert.equal(r.pieces, 6);
+  assert.equal(r.kerf, 18);
+  assert.equal(r.bars.length, 2);
+  assert.ok(Math.abs(r.net + r.kerf + r.trims + r.remnant - r.gross) < 1e-6);
+  for (const bar of r.bars) {
+    assert.ok(bar.used <= bar.usable + 1e-7);
+    assert.ok(bar.remaining >= -1e-7);
+  }
+});
+
+test('perfiles: todas las piezas caben sin perder longitudes', () => {
+  const cuts = [{ name: 'A', length: 49, qty: 2 },
+    { name: 'B', length: 28, qty: 2 }, { name: 'C', length: 22, qty: 2 }];
+  const r = optimizeProfile({
+    family: 'Solera', section: '1', material: 'Acero',
+    stockLength: 100, kerf: 0, trimStart: 0, trimEnd: 0, cuts,
+  });
+  assert.equal(r.pieces, 6);
+  assert.equal(r.bars.flatMap((b) => b.items).length, 6);
+  assert.ok(r.bars.length <= 3);
 });
