@@ -173,3 +173,19 @@ test('motor principal: elige un plan válido al comparar optimizadores', async (
   assert.ok(validateNestResult(result,parts).ok);
   assert.equal(result.sheets.flatMap(s=>s.items).length,10);
 });
+
+test('gap cero: se permiten piezas que comparten borde', () => {
+  const a=rectangle(10,10), b=a.map(([x,y])=>[x+10,y]);
+  const plan={sheets:[{def:{W:20,H:10,margin:0,gap:0},
+    items:[{name:'A',poly:a,bb:{minX:0,minY:0,maxX:10,maxY:10}},
+      {name:'B',poly:b,bb:{minX:10,minY:0,maxX:20,maxY:10}}]}],unplaced:[]};
+  assert.deepEqual(validateNestResult(plan,[{name:'A',qty:1},{name:'B',qty:1}]),{ok:true,issues:[]});
+});
+
+test('gap cero: se rechazan dos piezas superpuestas', () => {
+  const a=rectangle(10,10), b=a.map(([x,y])=>[x+5,y]);
+  const plan={sheets:[{def:{W:20,H:10,margin:0,gap:0},
+    items:[{name:'A',poly:a,bb:{minX:0,minY:0,maxX:10,maxY:10}},
+      {name:'B',poly:b,bb:{minX:5,minY:0,maxX:15,maxY:10}}]}],unplaced:[]};
+  assert.equal(validateNestResult(plan,[{name:'A',qty:1},{name:'B',qty:1}]).ok,false);
+});
