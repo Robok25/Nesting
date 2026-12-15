@@ -5,6 +5,7 @@ import { packRectangles } from './maxrects.js';
 import { betterNest, measureNest } from './nest-quality.js';
 import { compactPlan } from './compact-plan.js';
 import { contourContactPositions } from './contour-search.js';
+import { isConvex, convexNfpCandidates } from './nfp-convex.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -337,6 +338,13 @@ function findPosition(sh, v, policy = 'bottom-left') {
     const nearby=refs.slice(-24);
     for(const it of nearby){
       const points=contourContactPositions(v.poly,it.poly,g,320);
+      // Si ambos contornos son convexos, añadir la frontera de
+      // No-Fit Polygon exacta (Minkowski F + -M). Para cóncavos,
+      // conservar la búsqueda de contactos y el filtro de colisión.
+      if(isConvex(v.poly)&&isConvex(it.poly) &&
+        v.poly.length*it.poly.length<=30000) {
+        points.push(...convexNfpCandidates(it.poly,v.poly,g));
+      }
       for(const [x,y] of points){
         if(++extra>2700)break;
         evaluate(x,y);
