@@ -677,6 +677,13 @@
     <section class="panel" id="filesPanel">
       <div class="card">
         <h2><span class="step">1</span>Datos del proyecto</h2>
+        <div class="result-actions" style="margin:10px 0 14px;flex-wrap:wrap">
+          <button type="button" id="saveSheetProject" class="secondary">Guardar proyecto editable</button>
+          <button type="button" id="loadSheetProject" class="secondary">Abrir proyecto</button>
+          <input id="sheetProjectFile" type="file" accept=".json,.nesting.json,application/json" hidden>
+          <span class="small" id="projectFileStatus" role="status" aria-live="polite"></span>
+        </div>
+        <p class="small">Un proyecto editable conserva piezas, contornos DXF, cantidades y tipos de lámina en un archivo JSON local; no se envía a internet.</p>
         <div class="project-grid">
           <label><span>Unidades de trabajo</span><select id="units"><option value="mm">Milímetros (mm)</option><option value="in">Pulgadas (in)</option></select></label>
           <label><span>Nombre del proyecto</span><input id="projectName" type="text" placeholder="Ej. Estructura transportadora"></label>
@@ -725,9 +732,11 @@
     <section class="panel" id="resultPanel" hidden>
       <div class="card">
         <h2><span class="step">5</span>Resultados</h2>
+        <p class="small">Verifica las dimensiones, rotaciones y separaciones antes de fabricar. El rendimiento expresa material neto, no necesariamente retazo recuperable.</p>
         <div class="result-actions">
           <button id="finalize" disabled>Guardar PDF</button>
           <button id="exportDxf" disabled>Guardar DXF del nesting</button>
+          <button id="exportCutList" class="secondary" disabled>Exportar lista CSV</button>
           <button id="discard" class="danger">Crear nuevo cálculo</button>
         </div>
         <p class="pdf-note">Guardar el PDF no borra tu cálculo. Puedes regresar a archivos o láminas, hacer ajustes y volver a generar el documento.</p>
@@ -799,7 +808,7 @@
       b.textContent = 'Error en la app: ' + e.message + ' (línea ' + e.lineno + '). Cierra la app y vuelve a abrirla; si sigue, mándame este texto.';
     });
   </script>
-  <script type="module" src="./js/app.js?v=26"></script>
+  <script type="module" src="./js/app.js?v=27"></script>
   <script type="module" src="./js/profiles.js?v=3"></script>
 </body>
 </html>
