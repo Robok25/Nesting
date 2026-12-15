@@ -1,4 +1,4 @@
-import { parseDXF } from './dxf.js';
+import { parseDXF, inspectDXFUnits } from './dxf.js';
 import { nestGroup, centroid } from './nester.js';
 import { createSheetProject, readSheetProject, projectFilename } from './project-io.js';
 import { freeRectangles } from './nest-quality.js';
@@ -227,7 +227,12 @@ $('dxf').addEventListener('change', async (e) => {
     await new Promise((r) => setTimeout(r, 0));
     let entry;
     try {
-      entry = { name, qty: previous ? previous.qty : 1, material: previous ? previous.material : '', calibre: previous ? previous.calibre : '', geom: parseDXF(await file.text()), error: null };
+      const raw=await file.text();
+      const sourceUnit=inspectDXFUnits(raw);
+      if(sourceUnit.unit && sourceUnit.unit!==unitMode) {
+        throw new Error(`El DXF declara ${sourceUnit.unit === 'in' ? 'pulgadas' : 'milímetros'}, pero el proyecto está en ${unitLabel()}. Selecciona la unidad correcta antes de cargarlo.`);
+      }
+      entry = { name, qty: previous ? previous.qty : 1, material: previous ? previous.material : '', calibre: previous ? previous.calibre : '', geom: parseDXF(raw), error: null };
     } catch (err) {
       entry = { name, qty: previous ? previous.qty : 0, material: previous ? previous.material : '', calibre: previous ? previous.calibre : '', geom: null, error: err.message };
     }
