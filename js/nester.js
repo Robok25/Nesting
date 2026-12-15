@@ -1,6 +1,7 @@
 // Motor de nesting: heurística bottom-left con índice espacial y posiciones candidatas.
 // Se ejecuta por grupo (material + calibre). Las piezas se comparan por su contorno exterior:
 // los agujeros no permiten anidar otra pieza (criterio conservador).
+import { packRectangles } from './maxrects.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -457,16 +458,29 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
   if (!singlePass && count <= 40) {
     strategies.push({ order: 'small-first', policy: 'bottom-left', defs: byArea });
   }
+  // MaxRects es especialmente apropiado para chapas y piezas con
+  // envolventes rectangulares: evalúa ocupación por espacios libres.
+  // Se compara con el motor poligonal y nunca empeora la solución final
+  // en cantidad y superficie comercial según los criterios seleccionados.
+  if (!singlePass && count <= 350) {
+    strategies.push({ engine: 'maxrects', order: 'area', style: 'short', defs: byArea });
+    strategies.push({ engine: 'maxrects', order: 'longest', style: 'area', defs: byArea });
+  }
+  if (!singlePass && count <= 100) {
+    strategies.push({ engine: 'maxrects', order: 'perimeter', style: 'bottom', defs: byArea });
+  }
   let best = null;
   for (let i = 0; i < strategies.length; i++) {
     const strategy = strategies[i];
-    const candidate = await nestPass({
+    const args = {
       pieces,
       defs: strategy.defs,
       order: strategy.order,
-      policy: strategy.policy,
       onProgress: onProgress && ((done, total) => onProgress(i * total + done, strategies.length * total)),
-    });
+    };
+    const candidate = strategy.engine === 'maxrects'
+      ? await packRectangles({ ...args, style: strategy.style })
+      : await nestPass({ ...args, policy: strategy.policy });
     if (!best || betterPlan(candidate, best)) best = candidate;
   }
   const check = validateNestResult(best, pieces);
