@@ -40,7 +40,7 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 
 Limitaciones de la versión 1:
 - Los arcos "bulge" dentro de polilíneas **no se aceptan** para evitar contornos de corte incorrectos. Convierte estos arcos en entidades ARC antes de importar.
-- El motor compara hasta cinco estrategias según el tamaño del lote. Prioriza menor superficie comercial, después el número de láminas y la compactación del bloque ocupado. Para posiciones candidatas busca tanto contactos entre contornos como alineaciones de bordes y vértices. Sigue siendo una heurística: **no garantiza el óptimo global**.
+- El motor compara estrategias poligonales y MaxRects (espacios libres rectangulares) según el tamaño del lote. Prioriza menor superficie comercial, después el número de láminas y la compactación del bloque ocupado. Para posiciones candidatas busca tanto contactos entre contornos como alineaciones de bordes y vértices. Sigue siendo una heurística: **no garantiza el óptimo global**.
 - Antes de mostrar el resultado, el motor comprueba cantidad de piezas, límites de lámina y distancia entre contornos. Si una verificación falla, no se habilita la exportación de ese cálculo.
 
 ## Privacidad

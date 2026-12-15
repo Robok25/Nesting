@@ -1,6 +1,7 @@
 // Motor de nesting: heurística bottom-left con índice espacial y posiciones candidatas.
 // Se ejecuta por grupo (material + calibre). Las piezas se comparan por su contorno exterior:
 // los agujeros no permiten anidar otra pieza (criterio conservador).
+import { packRectangles } from './maxrects.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -457,21 +458,63 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
   if (!singlePass && count <= 40) {
     strategies.push({ order: 'small-first', policy: 'bottom-left', defs: byArea });
   }
+  // MaxRects es especialmente apropiado para chapas y piezas con
+  // envolventes rectangulares: evalúa ocupación por espacios libres.
+  // Se compara con el motor poligonal y nunca empeora la solución final
+  // en cantidad y superficie comercial según los criterios seleccionados.
+  if (!singlePass && count <= 350) {
+    strategies.push({ engine: 'maxrects', order: 'area', style: 'short', defs: byArea });
+    strategies.push({ engine: 'maxrects', order: 'longest', style: 'area', defs: byArea });
+  }
+  if (!singlePass && count <= 100) {
+    strategies.push({ engine: 'maxrects', order: 'perimeter', style: 'bottom', defs: byArea });
+  }
   let best = null;
   for (let i = 0; i < strategies.length; i++) {
     const strategy = strategies[i];
-    const candidate = await nestPass({
+    const args = {
       pieces,
       defs: strategy.defs,
       order: strategy.order,
-      policy: strategy.policy,
       onProgress: onProgress && ((done, total) => onProgress(i * total + done, strategies.length * total)),
-    });
+    };
+    const candidate = strategy.engine === 'maxrects'
+      ? await packRectangles({ ...args, style: strategy.style })
+      : await nestPass({ ...args, policy: strategy.policy });
     if (!best || betterPlan(candidate, best)) best = candidate;
   }
   const check = validateNestResult(best, pieces);
   if (!check.ok) throw new Error('El plan no pasó la verificación geométrica: ' + check.issues.slice(0, 3).join('; '));
   return best;
+}
+
+// Con gap cero se permite tocar aristas, pero NO solapar interiores.
+// Comprueba cruces propios y puntos interiores sin clasificar como
+// colisión los vértices situados exactamente sobre una arista.
+function strictInside(point, poly) {
+  for (let i = 0; i < poly.length; i++) {
+    if (segDist(point, poly[i], poly[(i + 1) % poly.length]) < 1e-7) return false;
+  }
+  return inside(point, poly);
+}
+function interiorsOverlap(A, B) {
+  for (let i=0;i<A.length;i++)
+    for (let j=0;j<B.length;j++)
+      if (segInter(A[i], A[(i+1)%A.length], B[j], B[(j+1)%B.length])) return true;
+  if (A.some(p=>strictInside(p,B)) || B.some(p=>strictInside(p,A))) return true;
+  if ((strictInside(centroid(A),A) && strictInside(centroid(A),B)) ||
+      (strictInside(centroid(B),B) && strictInside(centroid(B),A))) return true;
+  // Las piezas pueden solaparse con todas sus esquinas sobre bordes
+  // (dos rectángulos desplazados horizontalmente). Examinar el centro
+  // de la intersección de sus cajas evita ese falso negativo.
+  const a=bbox(A), b=bbox(B);
+  const left=Math.max(a.minX,b.minX), right=Math.min(a.maxX,b.maxX);
+  const bottom=Math.max(a.minY,b.minY), top=Math.min(a.maxY,b.maxY);
+  if (right-left>1e-7 && top-bottom>1e-7) {
+    const p=[(left+right)/2,(bottom+top)/2];
+    if (strictInside(p,A) && strictInside(p,B)) return true;
+  }
+  return false;
 }
 
 // Comprobación independiente del plan antes de permitir usarlo en fabricación.
@@ -484,7 +527,7 @@ export function validateNestResult(plan, pieces) {
   for (const name of plan.unplaced) counted.set(name, (counted.get(name) || 0) + 1);
   for (let si = 0; si < plan.sheets.length; si++) {
     const sh = plan.sheets[si];
-    const d = sh.def, gap = Math.max(d.gap, 0.01);
+    const d = sh.def, gap = Math.max(d.gap, 0);
     for (let i = 0; i < sh.items.length; i++) {
       const a = sh.items[i];
       counted.set(a.name, (counted.get(a.name) || 0) + 1);
@@ -496,8 +539,11 @@ export function validateNestResult(plan, pieces) {
       }
       for (let j = i + 1; j < sh.items.length; j++) {
         const other = sh.items[j];
-        if (rectGap(a.bb, other.bb) >= gap - 1e-6) continue;
-        if (polyDistance(a.poly, other.poly) < gap - 1e-6) {
+        if (rectGap(a.bb, other.bb) > gap + 1e-7) continue;
+        const invalid = gap > 0
+          ? polyDistance(a.poly, other.poly) < gap - 1e-6
+          : interiorsOverlap(a.poly, other.poly);
+        if (invalid) {
           issues.push('Separación insuficiente en lámina ' + (si + 1) +
             ': ' + a.name + ' / ' + other.name);
         }
