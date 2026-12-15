@@ -159,7 +159,7 @@ MaxRects sigue trabajando por cajas envolventes. El motor poligonal complementa 
 
 ### Láminas: NFP y contacto de contornos
 
-La nueva búsqueda añade una **frontera No-Fit Polygon exacta para parejas de contornos convexos**, calculada por suma de Minkowski de vértices y casco convexo; después verifica la separación real. En formas cóncavas explora contactos de segmentos y vértices y valida el contorno, pero **no implementa un NFP cóncavo completo**. MaxRects compite como alternativa conservadora por cajas envolventes. La selección final se verifica antes de mostrar o exportar.
+La nueva búsqueda añade una **frontera No-Fit Polygon exacta para parejas de contornos convexos**, calculada por suma de Minkowski de vértices y casco convexo; después verifica la separación real. En formas cóncavas simples y pequeñas, genera candidatos desde una descomposición en triángulos y la unión implícita de sus sumas de Minkowski, además de contactos de segmentos y vértices; siempre valida el contorno. **No hay todavía una biblioteca de booleanas robusta para NFP cóncavo completo con muchos vértices y barrenos**. MaxRects compite como alternativa conservadora por cajas envolventes. La selección final se verifica antes de mostrar o exportar.
 
 No se promete un óptimo global: comparar múltiples órdenes y técnicas sigue siendo heurístico y puede requerir validación comparativa con software industrial para trabajos difíciles.
 
