@@ -123,7 +123,7 @@ function newSheet(def) {
   const cs = Math.max(10, Math.min(def.W, def.H) / 25);
   return {
     def,
-    ctx: { W: def.W, H: def.H, margin: def.margin, g: Math.max(def.gap, 0.01) },
+    ctx: { W: def.W, H: def.H, margin: def.margin, g: Math.max(def.gap, 0) },
     items: [],
     grid: new Map(),
     cs,
@@ -186,9 +186,9 @@ function feasible(sh, v, x, y) {
   let cand = null;
   for (const idx of nearItems(sh, bb, g)) {
     const it = sh.items[idx];
-    if (rectGap(bb, it.bb) >= g) continue;
+    if (rectGap(bb, it.bb) > g + EPS) continue;
     if (!cand) cand = translate(v.poly, x, y);
-    if (polyDistance(cand, it.poly) < g) return false;
+    if (g === 0 ? interiorsOverlap(cand, it.poly) : polyDistance(cand, it.poly) < g - 1e-7) return false;
   }
   return true;
 }
