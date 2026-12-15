@@ -36,7 +36,8 @@ try {
   await page.locator('#defs .defcard').first().locator('select').nth(0).selectOption('Acero al carbón');
   await page.locator('#defs .defcard').first().locator('select').nth(1).selectOption('Calibre 11');
   await page.locator('#calc').click();
-  await page.locator('#summary').getByText(/Láminas necesarias/).waitFor({timeout:20000});
+  await page.locator('#summary p.big').waitFor({timeout:20000});
+  assert.match(await page.locator('#summary p.big').innerText(),/Láminas necesarias: 1/);
   assert.equal(await page.locator('#resultPanel').isVisible(),true);
   assert.equal(await page.locator('#exportCutList').isEnabled(),true);
   assert.deepEqual(errors,[],'Errores de JavaScript en el navegador: '+errors.join('; '));
