@@ -241,3 +241,34 @@ test('MaxRects V2: resultado reproducible y sin pérdida de piezas por formato',
   assert.deepEqual(signature(a),signature(b));
   assert.ok(validateNestResult(a,pieces).ok);
 });
+
+test('MaxRects V2: pruebas reproducibles de lotes mixtos sin colisiones',async()=>{
+  let seed=19123;
+  const rand=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296; };
+  for(let round=0;round<12;round++) {
+    const pieces=Array.from({length:6},(_,i)=>
+      piece('Prueba-'+i,10+Math.floor(rand()*90),10+Math.floor(rand()*75),1+Math.floor(rand()*3)));
+    const defn={id:'stock',W:260,H:220,margin:3,gap:round%3,angles:[0,90]};
+    for(const mode of ['area','global']) {
+      const plan=await packRectangles({pieces,defs:[defn],order:mode,style:'short'});
+      const check=validateNestResult(plan,pieces);
+      assert.ok(check.ok,JSON.stringify({round,mode,issues:check.issues}));
+      assert.equal(plan.unplaced.length,0);
+    }
+  }
+});
+
+test('MaxRects V2: la caja DXF rotada coincide con el contorno exportado',async()=>{
+  const pieceA=piece('Rect',90,30,2);
+  const stock={id:'sheet',W:60,H:200,margin:2,gap:2,angles:[0,90]};
+  const plan=await packRectangles({pieces:[pieceA],defs:[stock],order:'global'});
+  assert.equal(plan.unplaced.length,0);
+  assert.ok(validateNestResult(plan,[pieceA]).ok);
+  for(const item of plan.sheets.flatMap(s=>s.items)) {
+    const xs=item.poly.map(p=>p[0]),ys=item.poly.map(p=>p[1]);
+    assert.ok(Math.abs(Math.min(...xs)-item.bb.minX)<1e-6);
+    assert.ok(Math.abs(Math.max(...xs)-item.bb.maxX)<1e-6);
+    assert.ok(Math.abs(Math.min(...ys)-item.bb.minY)<1e-6);
+    assert.ok(Math.abs(Math.max(...ys)-item.bb.maxY)<1e-6);
+  }
+});
