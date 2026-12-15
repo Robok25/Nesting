@@ -100,6 +100,7 @@ function invalidateSheetResult() {
   $('finalize').disabled = true;
   $('exportDxf').disabled = true;
   $('exportCutList').disabled = true;
+  $('exportRemnants').disabled = true;
   $('summary').replaceChildren();
   $('results').replaceChildren();
   $('pdfStatus').textContent = 'Se modificaron las entradas. Vuelve a calcular para exportar un plano actualizado.';
@@ -184,6 +185,29 @@ $('exportCutList').addEventListener('click',()=>{
   }
   const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
   downloadLocal(csv,'nesting_lista_cortes.csv','text/csv;charset=utf-8');
+});
+
+$('exportRemnants').addEventListener('click',()=>{
+  if(!result||result.unplaced.length)return;
+  const rows=[['Lámina','Material','Calibre','Ancho libre','Alto libre','X','Y','Unidad','Nota']];
+  for(let i=0;i<result.sections.length;i++){
+    const sh=result.sections[i];
+    const minW=Math.max(sh.def.gap*2,sh.def.W*0.08);
+    const minH=Math.max(sh.def.gap*2,sh.def.H*0.08);
+    // Solo UNA zona principal de cada lámina: las regiones maximales
+    // se superponen entre sí, por lo que no deben contarse como
+    // múltiples retazos independientes.
+    const remnant=freeRectangles(sh)
+      .filter(r=>r.w>=minW&&r.h>=minH)
+      .sort((a,b)=>b.w*b.h-a.w*a.h)[0];
+    if(!remnant)continue;
+    rows.push([i+1,sh.def.material,sh.def.calibre,
+      remnant.w.toFixed(4),remnant.h.toFixed(4),
+      remnant.x.toFixed(4),remnant.y.toFixed(4),unitLabel(),
+      'Área rectangular libre conservadora. Verificar físicamente antes de reutilizar.']);
+  }
+  const csv='\uFEFF'+rows.map(row=>row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  downloadLocal(csv,'nesting_retasos_rectangulares.csv','text/csv;charset=utf-8');
 });
 
 // ---------- Aplicar material o calibre a todas las piezas ----------
@@ -366,6 +390,7 @@ $('calc').addEventListener('click', async () => {
   $('finalize').disabled = true;
   $('exportDxf').disabled = true;
   $('exportCutList').disabled = true;
+  $('exportRemnants').disabled = true;
   const nextResult = { sections: [], unplaced: [] };
   try {
     for (const [k, pcs] of groups) {
@@ -501,6 +526,7 @@ function renderResult() {
   $('finalize').disabled = false;
   $('exportDxf').disabled = !complete;
   $('exportCutList').disabled = !complete;
+  $('exportRemnants').disabled = !complete;
   $('finalize').disabled = !complete;
   showPanel('resultPanel');
 }
