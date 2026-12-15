@@ -27,7 +27,8 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 - Se descuenta una pasada de kerf por cada pieza. Los despuntes se capturan como longitud total perdida por extremo, incluyendo el kerf de esa operación.
 - La optimización parte de **Best Fit Decreasing (BFD)** y, para lotes de hasta 16 cortes, realiza una búsqueda acotada que puede reducir el número de barras. La búsqueda tiene un límite de exploración y no garantiza el óptimo global en todos los casos.
 - El sobrante final se reporta por separado; no se clasifica automáticamente como chatarra ni se suma al kerf.
-- El módulo trabaja con una longitud comercial por tipo de perfil y no interpreta geometría de la sección ni calcula costos.
+- El módulo permite registrar la longitud comercial principal y, opcionalmente, longitudes alternativas separadas por punto y coma. Compara varias estrategias que minimizan la longitud total comprada; no garantiza óptimo global.
+- Los retazos se clasifican mediante un umbral de longitud recuperable editable. No se calcula el costo del material ni la geometría de la sección.
 - Los datos permanecen en memoria durante la sesión, igual que los datos del módulo de láminas.
 
 ## Entrada DXF
@@ -144,3 +145,12 @@ libnest2d (https://github.com/tamasmeszaros/libnest2d).
 ## Límites industriales
 
 MaxRects sigue trabajando por cajas envolventes. El motor poligonal complementa el acomodo real, pero no constituye una implementación NFP/IFP completa con booleanas robustas. Tampoco se incluyen trayectorias CAM, corte por línea común o fijación de piezas. Los informes deben verificarse en fabricación antes de ejecutar cortes.
+
+## Funciones adicionales de la versión revisada
+
+- En Perfiles puedes indicar otras longitudes comerciales de la misma sección, por ejemplo `6;12` metros. El motor 1D compara alternativas de compra sin mezclar materiales o secciones.
+- Cada barra indica su longitud comercial y sobrante; se diferencia retazo corto de retazo potencialmente reutilizable.
+- En Láminas, la compactación final desplaza cajas hacia una esquina sin cambiar el ángulo o cruzar otras piezas. Cada candidato se vuelve a verificar y se revierte si no supera las restricciones.
+- Los proyectos guardados se mantienen localmente en JSON, y los contornos DXF no se transfieren automáticamente a GitHub ni a otros servicios.
+
+**No está implementado:** optimización exacta NFP/IFP para contornos arbitrarios, inventario persistente multiusuario de retazos ni programación CNC. Esta versión es un planificador con validaciones geométricas; requiere revisión humana antes de fabricar.
