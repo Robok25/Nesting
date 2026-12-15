@@ -725,6 +725,10 @@
         <div class="result-actions" style="margin-top:12px;flex-wrap:wrap">
           <button type="button" id="importRemnants" class="secondary">Importar retazos verificados</button>
           <input id="remnantFile" type="file" accept=".json,application/json" hidden>
+          <label class="small" style="display:flex;align-items:center;gap:8px">
+            <input type="checkbox" id="confirmRemnantMeasurements">
+            He medido y confirmado físicamente los retazos del archivo
+          </label>
           <span id="remnantStatus" class="small" role="status" aria-live="polite"></span>
         </div>
         <p class="small">Los retazos se importan como láminas limitadas por su cantidad disponible. Deben haberse medido y marcado como verificados antes de utilizarlos.</p>
