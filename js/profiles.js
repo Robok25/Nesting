@@ -638,6 +638,71 @@ function resetProfiles() {
   renderProfiles();
 }
 
+// Guardado explícito del módulo Perfiles: medidas internas SIEMPRE en mm.
+function profileSave() {
+  const documentData={
+    format:'nesting-profile-project',version:1,unit:unitMode,
+    meta:{project:$p('profileProject').value,assembly:$p('profileAssembly').value,
+      preparedBy:$p('profilePreparedBy').value},profiles,
+  };
+  const blob=new Blob([JSON.stringify(documentData,null,2)],{type:'application/json'});
+  const link=document.createElement('a'),url=URL.createObjectURL(blob);
+  link.href=url;
+  link.download=(documentData.meta.project||'Nesting_Perfiles')
+    .replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,70)+'.perfiles.json';
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  $p('profileProjectStatus').textContent='Proyecto editable guardado.';
+}
+function checkProfileProject(data) {
+  if(!data||data.format!=='nesting-profile-project'||data.version!==1||
+     !['m','mm','in'].includes(data.unit)||!Array.isArray(data.profiles)||
+     data.profiles.length>200)throw new Error('Archivo de proyecto incompatible.');
+  return data.profiles.map((p,i)=>{
+    if(!p||!Array.isArray(p.cuts)||p.cuts.length>5000)
+      throw new Error('Lista de cortes inválida.');
+    const numbers=[p.stockLength,p.kerf,p.trimStart,p.trimEnd];
+    if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||
+       p.stockLength<=p.trimStart+p.trimEnd)
+      throw new Error('Longitudes de barra inválidas.');
+    return {id:i+1,family:String(p.family||'').slice(0,120),
+      material:String(p.material||'').slice(0,120),
+      section:String(p.section||'').slice(0,150),
+      stockLength:p.stockLength,kerf:p.kerf,
+      trimStart:p.trimStart,trimEnd:p.trimEnd,
+      cuts:p.cuts.map((c,j)=>{
+        if(typeof c.length!=='number'||!Number.isFinite(c.length)||
+           c.length<=0||!Number.isSafeInteger(c.qty)||c.qty<1||c.qty>100000)
+          throw new Error('Cortes inválidos.');
+        return {id:j+1,name:String(c.name||'').slice(0,150),
+          length:c.length,qty:c.qty};
+      })};
+  });
+}
+$p('saveProfileProject').addEventListener('click',profileSave);
+$p('loadProfileProject').addEventListener('click',()=>$p('profileProjectFile').click());
+$p('profileProjectFile').addEventListener('change',async(e)=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file)return;
+  if(file.size>10*1024*1024) {
+    $p('profileProjectStatus').textContent='Archivo mayor a 10 MB.';return;
+  }
+  try{
+    const data=JSON.parse(await file.text());
+    const restored=checkProfileProject(data);
+    if(profiles.length&&!confirm('¿Reemplazar los perfiles actuales? Puedes guardarlos primero.'))return;
+    profiles=restored;
+    unitMode=data.unit;
+    nextProfileId=profiles.length+1;
+    nextCutId=Math.max(1,...profiles.flatMap(p=>p.cuts.map(c=>c.id)))+1;
+    $p('profileUnits').value=unitMode;
+    $p('profileProject').value=String(data.meta?.project||'').slice(0,250);
+    $p('profileAssembly').value=String(data.meta?.assembly||'').slice(0,250);
+    $p('profilePreparedBy').value=String(data.meta?.preparedBy||'').slice(0,250);
+    invalidateProfiles();renderProfiles();
+    $p('profileProjectStatus').textContent='Proyecto restaurado. Recalcula para generar el reporte.';
+  }catch(err){$p('profileProjectStatus').textContent='No se pudo abrir: '+err.message;}
+});
 $p('openProfiles').addEventListener('click', () => {
   $p('homeScreen').hidden = true;
   $p('sheetApp').hidden = true;
