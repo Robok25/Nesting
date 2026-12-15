@@ -89,6 +89,30 @@ function dropdown(value, options, onChange, placeholder = 'Seleccionar...', disa
   return n;
 }
 
+// Evita descargar un plano que ya no corresponde a las entradas actuales.
+function invalidateSheetResult() {
+  if (!result) return;
+  result = null;
+  $('finalize').disabled = true;
+  $('exportDxf').disabled = true;
+  $('summary').replaceChildren();
+  $('results').replaceChildren();
+  $('pdfStatus').textContent = 'Se modificaron las entradas. Vuelve a calcular para exportar un plano actualizado.';
+}
+for (const id of ['pieces', 'defs']) {
+  $(id).addEventListener('input', invalidateSheetResult);
+  $(id).addEventListener('change', invalidateSheetResult);
+}
+$('pieces').addEventListener('click', (e) => {
+  if (e.target.closest('button')) invalidateSheetResult();
+});
+$('defs').addEventListener('click', (e) => {
+  if (e.target.closest('button')) invalidateSheetResult();
+});
+$('addDef').addEventListener('click', invalidateSheetResult);
+$('bulkMaterialBtn').addEventListener('click', invalidateSheetResult);
+$('bulkCalibreBtn').addEventListener('click', invalidateSheetResult);
+
 // ---------- Aplicar material o calibre a todas las piezas ----------
 function fillSelect(id, options) {
   const sel = $(id);
@@ -145,6 +169,7 @@ $('dxf').addEventListener('change', async (e) => {
   statusBox.textContent = '';
   $('fileMsg').textContent = messages.join(' · ') || 'No se agregaron archivos.';
   renderPieces();
+  if (added || replaced) invalidateSheetResult();
 });
 
 function renderPieces() {
@@ -177,6 +202,11 @@ $('units').addEventListener('change', () => {
     return;
   }
   unitMode = $('units').value === 'in' ? 'in' : 'mm';
+  const inch = unitMode === 'in';
+  $('capW').value = inch ? 48 : 1220;
+  $('capH').value = inch ? 96 : 2440;
+  $('capMargin').value = inch ? 0.4 : 10;
+  $('capGap').value = inch ? 0.12 : 3;
   updateUnitsUI();
   renderDefs();
 });
@@ -419,6 +449,7 @@ async function getLogoData() {
 }
 
 async function exportPDF() {
+  if (!window.jspdf?.jsPDF) throw new Error('El generador PDF no está disponible. Verifica tu conexión y vuelve a intentarlo.');
   statusBox.textContent = 'Generando PDF…';
   const logo = await getLogoData();
   const { jsPDF } = window.jspdf;
@@ -792,10 +823,18 @@ function exportDXF() {
 $('exportDxf').addEventListener('click', exportDXF);
 
 // ---------- Finalizar / descartar ----------
-$('finalize').addEventListener('click', () => {
+$('finalize').addEventListener('click', async () => {
   if (!result) return;
-  exportPDF();
-  $('pdfStatus').textContent = 'PDF generado. El cálculo permanece guardado en esta sesión; puedes seguir editando y recalcular.';
+  $('finalize').disabled = true;
+  try {
+    await exportPDF();
+    $('pdfStatus').textContent = 'PDF generado. El cálculo permanece en esta sesión y puedes volver a editarlo.';
+  } catch (err) {
+    statusBox.textContent = '';
+    $('pdfStatus').textContent = 'No se pudo generar el PDF: ' + err.message;
+  } finally {
+    $('finalize').disabled = !result;
+  }
 });
 
 $('discard').addEventListener('click', () => {
@@ -858,6 +897,7 @@ async function calcCapacity() {
     const r = await nestGroup({
       pieces,
       defs: [def],
+      singlePass: true, // capacidad de UNA hoja, sin optimizar compras de varias hojas
       onProgress: (i, t) => (statusBox.textContent = `Calculando capacidad: ${i} de ${t}`),
     });
     const sh = r.sheets[0] || { def, items: [] };

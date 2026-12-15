@@ -312,7 +312,7 @@ function bestPlacement(sh, inst) {
 
 // pieces: [{ name, outer, holes, area, qty }]   defs: [{ id, W, H, margin, gap, angles }]
 // Devuelve sheets: [{ def, items }] y unplaced: nombres de piezas que no caben.
-export async function nestGroup({ pieces, defs, onProgress }) {
+async function nestPass({ pieces, defs, onProgress, order = 'area' }) {
   const instances = [];
   for (const pc of pieces) {
     for (let k = 0; k < pc.qty; k++) {
@@ -321,7 +321,10 @@ export async function nestGroup({ pieces, defs, onProgress }) {
   }
   // Piezas más grandes primero (por el espacio que ocupan en la caja), sin importar el orden de carga
   // Orden por área real de la geometría (sin caja envolvente), de mayor a menor
-  instances.sort((a, b) => b.area - a.area);
+  const space = (inst) => { const b = bbox(inst.outer); return (b.maxX - b.minX) * (b.maxY - b.minY); };
+  if (order === 'envelope') instances.sort((a, b) => space(b) - space(a) || b.area - a.area);
+  else if (order === 'small-first') instances.sort((a, b) => a.area - b.area || space(b) - space(a));
+  else instances.sort((a, b) => b.area - a.area);
 
   const sheets = [];
   const unplaced = [];
@@ -355,4 +358,46 @@ export async function nestGroup({ pieces, defs, onProgress }) {
     }
   }
   return { sheets: sheets.map((s) => ({ def: s.def, items: s.items })), unplaced };
+}
+
+
+// Se prueban varias disposiciones sin cambiar el flujo de la aplicación.
+// El resultado original siempre compite: jamás se entrega un plan peor según
+// cantidad sin colocar, superficie comprada y número de láminas.
+function planScore(plan) {
+  return {
+    missing: plan.unplaced.length,
+    stockArea: plan.sheets.reduce((sum, sh) => sum + sh.def.W * sh.def.H, 0),
+    count: plan.sheets.length,
+  };
+}
+function betterPlan(a, b) {
+  const x = planScore(a), y = planScore(b);
+  return x.missing < y.missing ||
+    (x.missing === y.missing && (x.stockArea < y.stockArea - EPS ||
+    (Math.abs(x.stockArea - y.stockArea) <= EPS && x.count < y.count)));
+}
+
+export async function nestGroup({ pieces, defs, onProgress, singlePass = false }) {
+  const count = pieces.reduce((total, p) => total + p.qty, 0);
+  const strategies = [{ order: 'area', defs }];
+  // Limitar el esfuerzo para preservar la respuesta en equipos modestos.
+  if (!singlePass && count <= 200) {
+    strategies.push({ order: 'envelope', defs: [...defs].sort((a, b) => a.W * a.H - b.W * b.H) });
+  }
+  if (!singlePass && count <= 70) {
+    strategies.push({ order: 'small-first', defs: [...defs].sort((a, b) => a.W * a.H - b.W * b.H) });
+  }
+  let best = null;
+  for (let i = 0; i < strategies.length; i++) {
+    const strategy = strategies[i];
+    const candidate = await nestPass({
+      pieces,
+      defs: strategy.defs,
+      order: strategy.order,
+      onProgress: onProgress && ((done, total) => onProgress(i * total + done, strategies.length * total)),
+    });
+    if (!best || betterPlan(candidate, best)) best = candidate;
+  }
+  return best;
 }

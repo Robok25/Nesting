@@ -741,10 +741,10 @@
         <h2><span class="step">✦</span>¿Cuántas piezas caben en una lámina?</h2>
         <p class="small">Usa los DXF cargados en el paso 1. Indica la lámina o el retazo que tienes y el programa calcula cuántas piezas de cada tipo caben en esa sola hoja. No cambia los cálculos de láminas.</p>
         <div class="grid">
-          <label><span>Ancho (mm)</span><input id="capW" type="number" value="1220" min="1"></label>
-          <label><span>Alto (mm)</span><input id="capH" type="number" value="2440" min="1"></label>
-          <label><span>Margen (mm)</span><input id="capMargin" type="number" value="10" min="0"></label>
-          <label><span>Gap (mm)</span><input id="capGap" type="number" value="3" min="0" step="0.1"></label>
+          <label><span>Ancho (<span data-unit-label>mm</span>)</span><input id="capW" type="number" value="1220" min="1"></label>
+          <label><span>Alto (<span data-unit-label>mm</span>)</span><input id="capH" type="number" value="2440" min="1"></label>
+          <label><span>Margen (<span data-unit-label>mm</span>)</span><input id="capMargin" type="number" value="10" min="0"></label>
+          <label><span>Gap (<span data-unit-label>mm</span>)</span><input id="capGap" type="number" value="3" min="0" step="0.1"></label>
           <label><span>Rotaciones</span><select id="capAngles"><option value="0,90">0° y 90°</option><option value="0,45,90">0°, 45° y 90°</option></select></label>
         </div>
         <div class="calc-bar"><button id="capBtn">Calcular capacidad</button></div>

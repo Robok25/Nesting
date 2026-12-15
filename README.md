@@ -25,7 +25,7 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 
 - Las longitudes se convierten a milímetros internamente.
 - Se descuenta una pasada de kerf por cada pieza. Los despuntes se capturan como longitud total perdida por extremo, incluyendo el kerf de esa operación.
-- La optimización utiliza **Best Fit Decreasing (BFD)**: ordena las piezas de mayor a menor y las asigna a la barra abierta que deja el menor sobrante. Es una heurística y no garantiza el óptimo matemático global.
+- La optimización parte de **Best Fit Decreasing (BFD)** y, para lotes de hasta 16 cortes, realiza una búsqueda acotada que puede reducir el número de barras. La búsqueda tiene un límite de exploración y no garantiza el óptimo global en todos los casos.
 - El sobrante final se reporta por separado; no se clasifica automáticamente como chatarra ni se suma al kerf.
 - El módulo trabaja con una longitud comercial por tipo de perfil y no interpreta geometría de la sección ni calcula costos.
 - Los datos permanecen en memoria durante la sesión, igual que los datos del módulo de láminas.
@@ -36,11 +36,11 @@ El segundo módulo realiza optimización de corte unidimensional para perfiles c
 - El DXF exportado declara la unidad seleccionada en `$INSUNITS` y separa las láminas en el eje X.
 - Se leen LINE, LWPOLYLINE, POLYLINE, CIRCLE y ARC. Las entidades en la capa `BEND` se ignoran.
 - Cada archivo debe contener una sola pieza.
-- Los barrenos y recortes interiores cerrados se detectan, se descuentan del área y se consideran como espacios libres al comprobar colisiones durante el acomodo. También se muestran en la vista previa y el PDF.
+- Los barrenos y recortes interiores se detectan, se descuentan del área y se representan en la vista previa, el PDF y el DXF. **Por seguridad, el motor no acomoda otras piezas dentro de estos huecos**: comprueba colisiones contra el contorno exterior.
 
 Limitaciones de la versión 1:
-- Los arcos "bulge" dentro de polilíneas se aproximan con segmentos rectos.
-- La heurística bottom-left no garantiza el mejor aprovechamiento posible.
+- Los arcos "bulge" dentro de polilíneas **no se aceptan** para evitar contornos de corte incorrectos. Convierte estos arcos en entidades ARC antes de importar.
+- El motor compara hasta tres órdenes de colocación (según la cantidad de piezas) y conserva el plan con menor superficie comercial total entre los planes factibles encontrados. Sigue siendo una heurística: **no garantiza el óptimo global**.
 
 ## Privacidad
 
@@ -83,3 +83,15 @@ icons/icon.svg        ícono
 ## Licencia
 
 MIT. Ver `LICENSE`.
+
+## Seguridad de los resultados y pruebas
+
+- Si modificas piezas o tipos de lámina después de calcular, se deshabilita la exportación del resultado anterior hasta recalcular.
+- La exportación PDF confirma el resultado al completar la generación y muestra un error si el generador no está disponible.
+- Ejecuta `npm test` (Node.js 22 o posterior) para probar geometrías DXF y casos del optimizador 2D.
+- GitHub Actions ejecuta estas pruebas en cada propuesta de cambios.
+- El cálculo de capacidad evalúa una sola hoja; el cálculo principal puede comparar varias estrategias de consumo.
+
+### Límite de uso
+
+Comprueba el DXF exportado y las separaciones de corte antes de enviar un trabajo a producción. Los resultados son aproximaciones de acomodo y no incluyen trayectorias de máquina, entradas de corte ni condiciones específicas de manufactura.

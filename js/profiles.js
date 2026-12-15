@@ -1,3 +1,4 @@
+import { optimizeProfile } from './profile-optimizer.js';
 // Motor independiente de nesting de perfiles (corte unidimensional).
 // Trabaja en mm internamente; la interfaz permite capturar en mm, m o pulgadas.
 // No importa ni modifica el lector DXF ni el motor de nesting de láminas.
@@ -364,75 +365,6 @@ function validateProfiles() {
 
 // Best Fit Decreasing: ordena cortes de mayor a menor y elige la barra abierta
 // que deja el sobrante más pequeño. Es una heurística, no una prueba de óptimo global.
-function optimizeProfile(p) {
-  const expanded = [];
-  p.cuts.forEach((cut) => {
-    for (let i = 0; i < cut.qty; i++) {
-      expanded.push({
-        name: String(cut.name).trim(),
-        length: cut.length,
-        kerf: p.kerf,
-        consumption: cut.length + p.kerf,
-      });
-    }
-  });
-  expanded.sort((a, b) => (b.consumption - a.consumption) || a.name.localeCompare(b.name, 'es'));
-
-  const usable = p.stockLength - p.trimStart - p.trimEnd;
-  const bars = [];
-  expanded.forEach((piece) => {
-    let target = null;
-    let bestRemaining = Infinity;
-    bars.forEach((bar) => {
-      const remaining = bar.remaining - piece.consumption;
-      if (remaining >= -1e-7 && remaining < bestRemaining) {
-        target = bar;
-        bestRemaining = remaining;
-      }
-    });
-    if (!target) {
-      target = {
-        index: bars.length + 1,
-        items: [],
-        remaining: usable,
-        usable: usable,
-        used: 0,
-        trimStart: p.trimStart,
-        trimEnd: p.trimEnd,
-      };
-      bars.push(target);
-    }
-    target.items.push(piece);
-    target.used += piece.consumption;
-    target.remaining = Math.max(0, target.remaining - piece.consumption);
-  });
-
-  const net = expanded.reduce((sum, piece) => sum + piece.length, 0);
-  const kerf = expanded.length * p.kerf;
-  const trims = bars.length * (p.trimStart + p.trimEnd);
-  const gross = bars.length * p.stockLength;
-  const remnant = bars.reduce((sum, bar) => sum + bar.remaining, 0);
-  return {
-    profile: {
-      family: p.family,
-      material: p.material,
-      section: p.section,
-      stockLength: p.stockLength,
-      kerf: p.kerf,
-      trimStart: p.trimStart,
-      trimEnd: p.trimEnd,
-    },
-    bars: bars,
-    pieces: expanded.length,
-    net: net,
-    kerf: kerf,
-    trims: trims,
-    gross: gross,
-    remnant: remnant,
-    utilization: gross > 0 ? net / gross * 100 : 0,
-  };
-}
-
 function renderResult() {
   const root = $p('profileResultsContent');
   root.replaceChildren();
@@ -541,7 +473,7 @@ function renderResult() {
     root.append(section);
   });
 
-  root.append(el('p', { className: 'p-method-note', textContent: 'Método: Best Fit Decreasing (BFD). Los cortes se ordenan de mayor a menor y se asignan a la barra abierta que deja el menor sobrante posible. Es una solución heurística; puede existir otra combinación con menos barras. Verifica el plan con las condiciones reales de tu sierra antes de fabricar.' }));
+  root.append(el('p', { className: 'p-method-note', textContent: 'Método: Best Fit Decreasing (BFD) y búsqueda adicional acotada en lotes pequeños. El programa busca reducir las barras necesarias, pero no garantiza el óptimo absoluto. Confirma el kerf y los despuntes reales de tu sierra antes de fabricar.' }));
   $p('profileResults').hidden = false;
 }
 

@@ -1,0 +1,8 @@
+{
+  "name": "nesting",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --check js/app.js && node --check js/profiles.js && node --check js/dxf.js && node --check js/nester.js && node --check js/profile-optimizer.js && node --test"
+  }
+}

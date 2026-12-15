@@ -69,6 +69,9 @@ export function parseDXF(text) {
       const pts = [];
       let j = i + 1;
       while (j < ents.length && ents[j].type === 'VERTEX') {
+        if (Math.abs(num(ents[j].data, 42)) > 1e-12) {
+          throw new Error('DXF con arcos bulge en POLYLINE: convierte los arcos a entidades ARC antes de importar.');
+        }
         pts.push([num(ents[j].data, 10), num(ents[j].data, 20)]);
         j++;
       }
@@ -101,8 +104,39 @@ export function parseDXF(text) {
 
   const outerS = simplifyLoop(outer);
   const holesS = holes.map(simplifyLoop);
+  validateLoop(outerS);
+  holesS.forEach(validateLoop);
   const material = area(outerS) - holesS.reduce((s, h) => s + area(h), 0);
+  if (!Number.isFinite(material) || material <= 1e-9) {
+    throw new Error('El área útil de la pieza no es válida; verifica el contorno y los recortes.');
+  }
   return { outer: outerS, holes: holesS, area: material };
+}
+
+// Validación conservadora: nunca aceptar un contorno con cruces internos
+// o coordenadas no finitas que podrían producir un plano de corte incorrecto.
+function validateLoop(points) {
+  if (points.length < 3 || points.some((p) => !p.every(Number.isFinite))) {
+    throw new Error('El DXF contiene coordenadas inválidas o un contorno incompleto.');
+  }
+  if (area(points) <= 1e-9) throw new Error('El DXF contiene un contorno sin área.');
+  const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) <= 1e-9) {
+      throw new Error('Hay segmentos de longitud cero en el DXF.');
+    }
+    for (let j = i + 2; j < points.length; j++) {
+      if (i === 0 && j === points.length - 1) continue;
+      const c = points[j], d = points[(j + 1) % points.length];
+      const c1 = cross(a, b, c), c2 = cross(a, b, d);
+      const c3 = cross(c, d, a), c4 = cross(c, d, b);
+      if (((c1 > 1e-9 && c2 < -1e-9) || (c1 < -1e-9 && c2 > 1e-9)) &&
+          ((c3 > 1e-9 && c4 < -1e-9) || (c3 < -1e-9 && c4 > 1e-9))) {
+        throw new Error('El DXF contiene un contorno que se cruza consigo mismo.');
+      }
+    }
+  }
 }
 
 function toPath({ type, data: d }) {
@@ -112,6 +146,9 @@ function toPath({ type, data: d }) {
     case 'LWPOLYLINE': {
       const pts = [];
       for (const p of d) {
+        if (p.c === 42 && Math.abs(parseFloat(p.v)) > 1e-12) {
+          throw new Error('DXF con arcos bulge en LWPOLYLINE: convierte los arcos a entidades ARC antes de importar.');
+        }
         if (p.c === 10) pts.push([parseFloat(p.v), 0]);
         else if (p.c === 20 && pts.length) pts[pts.length - 1][1] = parseFloat(p.v);
       }
