@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { nestGroup, validateNestResult } from '../js/nester.js';
 import { contourContactPositions } from '../js/contour-search.js';
 import { isConvex, convexNoFitPolygon, convexNfpCandidates } from '../js/nfp-convex.js';
+import { triangulateSimplePolygon, concaveNfpCandidates } from '../js/nfp-concave.js';
 import { makeRemnantInventory,readRemnantInventory,remnantToSheetDefs } from '../js/remnant-inventory.js';
 import { prepareCutSequence,cutSequenceCSV } from '../js/cut-preparation.js';
 
@@ -81,4 +82,19 @@ test('un contorno en L no se debe tratar como NFP convexo',()=>{
   const box=[[0,0],[10,0],[10,10],[0,10]];
   assert.equal(isConvex(concave),false);
   assert.throws(()=>convexNoFitPolygon(concave,box),/convexos/);
+});
+
+test('NFP cóncavo: descomposición triangular conserva el área de una escuadra',()=>{
+  const l=[[0,0],[60,0],[60,10],[15,10],[15,60],[0,60]];
+  const tris=triangulateSimplePolygon(l);
+  assert.ok(tris&&tris.length===4);
+  const twiceArea=poly=>Math.abs(poly.reduce((acc,p,i)=>{
+    const q=poly[(i+1)%poly.length];
+    return acc+p[0]*q[1]-q[0]*p[1];
+  },0));
+  assert.ok(Math.abs(tris.reduce((sum,p)=>sum+twiceArea(p),0)-2700)<1e-7);
+  const box=[[0,0],[12,0],[12,12],[0,12]];
+  const p=concaveNfpCandidates(l,box,1);
+  assert.ok(p.length>0);
+  assert.ok(p.every(pair=>pair.every(Number.isFinite)));
 });
