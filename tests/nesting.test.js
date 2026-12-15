@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { nestGroup, polyDistance } from '../js/nester.js';
 import { parseDXF } from '../js/dxf.js';
 import { optimizeProfile } from '../js/profile-optimizer.js';
+import { packRectangles } from '../js/maxrects.js';
+import { validateNestResult } from '../js/nester.js';
 
 const rectangle = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
 const def = (id, w, h) => ({ id, W: w, H: h, margin: 0, gap: 1, angles: [0, 90] });
@@ -137,4 +139,37 @@ test('optimización determinista: mismo resultado con mismos datos', async () =>
   const summary = (res) => res.sheets.map(sh => sh.items.map(it =>
     [it.name, it.angle, it.bb.minX, it.bb.minY]));
   assert.deepEqual(summary(a), summary(b));
+});
+
+test('MaxRects: acomoda cuatro rectángulos en retícula compacta sin huecos internos', async () => {
+  const parts = [piece('Panel', 60, 40, 4)];
+  const defs = [{id: 'hoja', W: 120, H: 80, margin: 0, gap: 0, angles: [0, 90]}];
+  const r = await packRectangles({pieces:parts,defs});
+  assert.equal(r.sheets.length, 1);
+  assert.equal(r.unplaced.length, 0);
+  assert.equal(r.sheets[0].items.length, 4);
+  assert.ok(validateNestResult(r,parts).ok);
+  const occupied = r.sheets[0].items.reduce((a,p)=>a+p.area,0);
+  assert.equal(occupied,9600);
+});
+
+test('MaxRects: geometría DXF de chapa con orificios y separación', async () => {
+  const p = piece('Chapa', 65, 180, 6);
+  p.holes = [[[10,10],[15,10],[15,15],[10,15]]];
+  const defs = [{id:'A',W:220,H:550,margin:5,gap:3,angles:[0,90]}];
+  const r = await packRectangles({pieces:[p],defs});
+  assert.equal(r.unplaced.length,0);
+  assert.ok(validateNestResult(r,[p]).ok);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,6);
+  assert.equal(r.sheets[0].items[0].holes.length,1);
+});
+
+test('motor principal: elige un plan válido al comparar optimizadores', async () => {
+  const parts=[piece('Grande',270,150,2),piece('Largo',60,210,3),
+    piece('Soporte',80,70,5)];
+  const defs=[{id:'A',W:600,H:500,margin:5,gap:3,angles:[0,90]}];
+  const result=await nestGroup({pieces:parts,defs});
+  assert.equal(result.unplaced.length,0);
+  assert.ok(validateNestResult(result,parts).ok);
+  assert.equal(result.sheets.flatMap(s=>s.items).length,10);
 });
