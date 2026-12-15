@@ -202,6 +202,11 @@ $('units').addEventListener('change', () => {
     return;
   }
   unitMode = $('units').value === 'in' ? 'in' : 'mm';
+  const inch = unitMode === 'in';
+  $('capW').value = inch ? 48 : 1220;
+  $('capH').value = inch ? 96 : 2440;
+  $('capMargin').value = inch ? 0.4 : 10;
+  $('capGap').value = inch ? 0.12 : 3;
   updateUnitsUI();
   renderDefs();
 });
