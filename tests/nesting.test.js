@@ -344,3 +344,15 @@ test('rectángulos libres no invaden contornos ni márgenes',()=>{
     }
   }
 });
+
+test('perfiles: clasifica retazos recuperables sin alterar el balance de material',()=>{
+  const r=optimizeProfile({
+    family:'PTR rectangular',material:'Acero al carbón',section:'2x1',
+    stockLength:6000,kerf:3,trimStart:10,trimEnd:10,minReusable:700,
+    cuts:[{name:'Travesaño',length:2000,qty:4}],
+  });
+  assert.equal(r.pieces,4);
+  assert.ok(Math.abs(r.reusableRemnant+r.shortRemnant-r.remnant)<1e-6);
+  assert.equal(r.minimumReusable,700);
+  assert.equal(r.reusableBars,r.bars.filter(b=>b.remaining>=700).length);
+});
