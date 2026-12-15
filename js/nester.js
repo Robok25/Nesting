@@ -2,6 +2,7 @@
 // Se ejecuta por grupo (material + calibre). Las piezas se comparan por su contorno exterior:
 // los agujeros no permiten anidar otra pieza (criterio conservador).
 import { packRectangles } from './maxrects.js';
+import { betterNest, measureNest } from './nest-quality.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -423,27 +424,6 @@ async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bo
 // Se prueban varias disposiciones sin cambiar el flujo de la aplicación.
 // El resultado original siempre compite: jamás se entrega un plan peor según
 // cantidad sin colocar, superficie comprada y número de láminas.
-function planScore(plan) {
-  return {
-    missing: plan.unplaced.length,
-    stockArea: plan.sheets.reduce((sum, sh) => sum + sh.def.W * sh.def.H, 0),
-    count: plan.sheets.length,
-    compactness: plan.sheets.reduce((sum, sh) => {
-      if (!sh.items.length) return sum;
-      const maxX = Math.max(...sh.items.map((it) => it.bb.maxX));
-      const maxY = Math.max(...sh.items.map((it) => it.bb.maxY));
-      return sum + (maxX - sh.def.margin) * (maxY - sh.def.margin) / (sh.def.W * sh.def.H);
-    }, 0),
-  };
-}
-function betterPlan(a, b) {
-  const x = planScore(a), y = planScore(b);
-  return x.missing < y.missing ||
-    (x.missing === y.missing && (x.stockArea < y.stockArea - EPS ||
-    (Math.abs(x.stockArea - y.stockArea) <= EPS && (x.count < y.count ||
-    (x.count === y.count && x.compactness < y.compactness - EPS)))));
-}
-
 export async function nestGroup({ pieces, defs, onProgress, singlePass = false }) {
   const count = pieces.reduce((total, p) => total + p.qty, 0);
   const byArea = [...defs].sort((a, b) => a.W * a.H - b.W * b.H);
@@ -474,6 +454,16 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
   if (!singlePass && count <= 50) {
     strategies.push({ engine: 'maxrects', order: 'global', style: 'compact', defs: byArea });
   }
+  // Reordenamiento multiarranque, acotado según tamaño del lote:
+  // compara calidad del material recuperable, no solo ausencia de colisiones.
+  const trials = singlePass ? 0 : count <= 35 ? 24 : count <= 80 ? 12 : count <= 160 ? 5 : 0;
+  for (let seed = 1; seed <= trials; seed++) {
+    strategies.push({
+      engine: 'maxrects', order: 'shake',
+      style: ['short', 'area', 'compact', 'bottom'][seed % 4],
+      seed: seed * 7919, defs: byArea,
+    });
+  }
   let best = null;
   for (let i = 0; i < strategies.length; i++) {
     const strategy = strategies[i];
@@ -481,6 +471,7 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
       pieces,
       defs: strategy.defs,
       order: strategy.order,
+      seed: strategy.seed,
       onProgress: onProgress && ((done, total) => onProgress(i * total + done, strategies.length * total)),
     };
     const candidate = strategy.engine === 'maxrects'
@@ -488,11 +479,12 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
       : await nestPass({ ...args, policy: strategy.policy });
     // Nunca permitir que un motor con un error geométrico gane por su score.
     const checkCandidate = validateNestResult(candidate, pieces);
-    if (checkCandidate.ok && (!best || betterPlan(candidate, best))) best = candidate;
+    if (checkCandidate.ok && (!best || betterNest(candidate, best))) best = candidate;
   }
   if (!best) throw new Error('Ninguna estrategia produjo un plano geométricamente válido.');
   const check = validateNestResult(best, pieces);
   if (!check.ok) throw new Error('El plan no pasó la verificación geométrica: ' + check.issues.slice(0, 3).join('; '));
+  best.quality = measureNest(best);
   return best;
 }
 
