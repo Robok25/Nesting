@@ -468,6 +468,11 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
   }
   if (!singlePass && count <= 100) {
     strategies.push({ engine: 'maxrects', order: 'perimeter', style: 'bottom', defs: byArea });
+    strategies.push({ engine: 'maxrects', order: 'global', style: 'short', defs: byArea });
+    strategies.push({ engine: 'maxrects', order: 'global', style: 'area', defs: byArea });
+  }
+  if (!singlePass && count <= 50) {
+    strategies.push({ engine: 'maxrects', order: 'global', style: 'compact', defs: byArea });
   }
   let best = null;
   for (let i = 0; i < strategies.length; i++) {
@@ -481,8 +486,11 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
     const candidate = strategy.engine === 'maxrects'
       ? await packRectangles({ ...args, style: strategy.style })
       : await nestPass({ ...args, policy: strategy.policy });
-    if (!best || betterPlan(candidate, best)) best = candidate;
+    // Nunca permitir que un motor con un error geométrico gane por su score.
+    const checkCandidate = validateNestResult(candidate, pieces);
+    if (checkCandidate.ok && (!best || betterPlan(candidate, best))) best = candidate;
   }
+  if (!best) throw new Error('Ninguna estrategia produjo un plano geométricamente válido.');
   const check = validateNestResult(best, pieces);
   if (!check.ok) throw new Error('El plan no pasó la verificación geométrica: ' + check.issues.slice(0, 3).join('; '));
   return best;

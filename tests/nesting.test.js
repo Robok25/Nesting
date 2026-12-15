@@ -143,7 +143,7 @@ test('optimización determinista: mismo resultado con mismos datos', async () =>
 
 test('MaxRects: acomoda cuatro rectángulos en retícula compacta sin huecos internos', async () => {
   const parts = [piece('Panel', 60, 40, 4)];
-  const defs = [{id: 'hoja', W: 120, H: 80, margin: 0, gap: 0, angles: [0, 90]}];
+  const defs = [{id: 'hoja', W: 120, H: 80, margin: 0, gap: 0, angles: [0, 45, 90]}];
   const r = await packRectangles({pieces:parts,defs});
   assert.equal(r.sheets.length, 1);
   assert.equal(r.unplaced.length, 0);
@@ -188,4 +188,108 @@ test('gap cero: se rechazan dos piezas superpuestas', () => {
     items:[{name:'A',poly:a,bb:{minX:0,minY:0,maxX:10,maxY:10}},
       {name:'B',poly:b,bb:{minX:5,minY:0,maxX:15,maxY:10}}]}],unplaced:[]};
   assert.equal(validateNestResult(plan,[{name:'A',qty:1},{name:'B',qty:1}]).ok,false);
+});
+
+test('MaxRects V2: prioriza rellenar una sola hoja en retícula de 6 paneles', async () => {
+  const items=[piece('Panel A',100,80,6)];
+  const defs=[{id:'comercial',W:300,H:160,margin:0,gap:0,angles:[0,45,90]}];
+  for(const style of ['short','area','compact']) {
+    const r=await packRectangles({pieces:items,defs,order:'global',style});
+    assert.equal(r.unplaced.length,0);
+    assert.equal(r.sheets.length,1);
+    assert.ok(validateNestResult(r,items).ok);
+  }
+});
+
+test('MaxRects V2: respeta gap y márgenes en extremos de hoja', async () => {
+  const items=[piece('Panel',40,20,6)];
+  const defs=[{id:'material',W:135,H:60,margin:2,gap:3,angles:[0]}];
+  const r=await packRectangles({pieces:items,defs,order:'global'});
+  assert.ok(validateNestResult(r,items).ok);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,6);
+});
+
+test('MaxRects V2: no pierde piezas al alternar tamaños y orientaciones', async () => {
+  const items=[piece('Larga',120,30,3),piece('Media',65,45,4),
+    piece('Corta',25,20,7),piece('Cuadrada',40,40,2)];
+  const defs=[{id:'hoja',W:350,H:270,margin:5,gap:3,angles:[0,90]}];
+  const r=await packRectangles({pieces:items,defs,order:'global',style:'short'});
+  assert.ok(validateNestResult(r,items).ok);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,16);
+});
+
+test('MaxRects V2: no modifica los contornos DXF originales',async()=>{
+  const p=piece('Chapa',90,40,3);
+  p.holes=[[[10,10],[20,10],[20,20],[10,20]]];
+  const snapshot=JSON.stringify(p);
+  const defs=[{id:'hoja',W:250,H:150,margin:3,gap:2,angles:[0,90]}];
+  const r=await packRectangles({pieces:[p],defs,order:'global'});
+  assert.equal(JSON.stringify(p),snapshot);
+  assert.equal(r.sheets.flatMap(s=>s.items).length,3);
+  assert.ok(validateNestResult(r,[p]).ok);
+});
+
+test('MaxRects V2: resultado reproducible y sin pérdida de piezas por formato', async()=>{
+  const pieces=[piece('A',48,67,5),piece('B',70,22,7),piece('C',31,39,4)];
+  const defs=[
+    {id:'grande',W:270,H:180,margin:2,gap:2,angles:[0,90]},
+    {id:'pequeña',W:160,H:130,margin:2,gap:2,angles:[0,90]},
+  ];
+  const a=await packRectangles({pieces,defs,order:'global'});
+  const b=await packRectangles({pieces,defs,order:'global'});
+  const signature=r=>r.sheets.map(s=>[s.def.id,s.items.map(p=>[p.name,p.angle,p.bb])]);
+  assert.deepEqual(signature(a),signature(b));
+  assert.ok(validateNestResult(a,pieces).ok);
+});
+
+test('MaxRects V2: pruebas reproducibles de lotes mixtos sin colisiones',async()=>{
+  let seed=19123;
+  const rand=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296; };
+  for(let round=0;round<12;round++) {
+    const pieces=Array.from({length:6},(_,i)=>
+      piece('Prueba-'+i,10+Math.floor(rand()*90),10+Math.floor(rand()*75),1+Math.floor(rand()*3)));
+    const defn={id:'stock',W:260,H:220,margin:3,gap:round%3,angles:[0,90]};
+    for(const mode of ['area','global']) {
+      const plan=await packRectangles({pieces,defs:[defn],order:mode,style:'short'});
+      const check=validateNestResult(plan,pieces);
+      assert.ok(check.ok,JSON.stringify({round,mode,issues:check.issues}));
+      assert.equal(plan.unplaced.length,0);
+    }
+  }
+});
+
+test('MaxRects V2: la caja DXF rotada coincide con el contorno exportado',async()=>{
+  const pieceA=piece('Rect',90,30,2);
+  const stock={id:'sheet',W:60,H:200,margin:2,gap:2,angles:[0,90]};
+  const plan=await packRectangles({pieces:[pieceA],defs:[stock],order:'global'});
+  assert.equal(plan.unplaced.length,0);
+  assert.ok(validateNestResult(plan,[pieceA]).ok);
+  for(const item of plan.sheets.flatMap(s=>s.items)) {
+    const xs=item.poly.map(p=>p[0]),ys=item.poly.map(p=>p[1]);
+    assert.ok(Math.abs(Math.min(...xs)-item.bb.minX)<1e-6);
+    assert.ok(Math.abs(Math.max(...xs)-item.bb.maxX)<1e-6);
+    assert.ok(Math.abs(Math.min(...ys)-item.bb.minY)<1e-6);
+    assert.ok(Math.abs(Math.max(...ys)-item.bb.maxY)<1e-6);
+  }
+});
+
+test('MaxRects V2: piezas giradas 45° mantienen su contorno y separación',async()=>{
+  const item=piece('Panel',50,25,7);
+  const defs=[{id:'stock',W:190,H:170,margin:4,gap:3,angles:[0,45,90]}];
+  const result=await packRectangles({pieces:[item],defs,order:'global',style:'short'});
+  assert.ok(validateNestResult(result,[item]).ok);
+  assert.equal(result.sheets.flatMap(s=>s.items).length,7);
+  for(const p of result.sheets.flatMap(s=>s.items))
+    assert.ok([0,45,90].includes(p.angle));
+});
+
+test('MaxRects V2: contorno cóncavo conserva geometría y no invade vecinos',async()=>{
+  const concave={name:'Escuadra',outer:[[0,0],[70,0],[70,20],[40,20],[40,55],[0,55]],
+    holes:[],area:2800,qty:5};
+  const defs=[{id:'stock',W:220,H:190,margin:5,gap:4,angles:[0,45,90]}];
+  const plan=await packRectangles({pieces:[concave],defs,order:'global',style:'area'});
+  assert.equal(plan.unplaced.length,0);
+  assert.equal(plan.sheets.flatMap(sh=>sh.items).length,5);
+  assert.ok(validateNestResult(plan,[concave]).ok);
+  assert.equal(plan.sheets[0].items[0].poly.length,concave.outer.length);
 });
