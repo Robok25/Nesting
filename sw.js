@@ -12,6 +12,7 @@ const ASSETS = [
   './js/project-io.js',
   './js/compact-plan.js',
   './js/contour-search.js',
+  './js/nfp-convex.js',
   './js/remnant-inventory.js',
   './js/cut-preparation.js',
   './js/profiles.js',
