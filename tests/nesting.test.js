@@ -356,3 +356,27 @@ test('perfiles: clasifica retazos recuperables sin alterar el balance de materia
   assert.equal(r.minimumReusable,700);
   assert.equal(r.reusableBars,r.bars.filter(b=>b.remaining>=700).length);
 });
+
+test('perfiles: longitudes comerciales alternativas reducen desperdicio frente a barras cortas',()=>{
+  const p={
+    family:'Solera',section:'3/16 x 2',material:'A36',
+    stockLength:1000,stockLengths:[2000],kerf:0,trimStart:0,trimEnd:0,minReusable:300,
+    cuts:[{name:'Largo',length:900,qty:2}],
+  };
+  const result=optimizeProfile(p);
+  assert.equal(result.pieces,2);
+  assert.equal(result.bars.length,1);
+  assert.equal(result.bars[0].stockLength,2000);
+  assert.equal(result.gross,2000);
+  assert.equal(result.remnant,200);
+  assert.ok(Math.abs(result.net+result.kerf+result.trims+result.remnant-result.gross)<1e-8);
+});
+test('perfiles: combinaciones de longitudes conservan piezas y balance',()=>{
+  const p={family:'PTR',section:'2x2',material:'A36',
+    stockLength:6000,stockLengths:[3000,12000],kerf:3,trimStart:15,trimEnd:15,
+    cuts:[{name:'A',length:2900,qty:4},{name:'B',length:1500,qty:5}]};
+  const r=optimizeProfile(p);
+  assert.equal(r.pieces,9);
+  assert.equal(r.bars.flatMap(b=>b.items).length,9);
+  assert.ok(Math.abs(r.net+r.kerf+r.trims+r.remnant-r.gross)<1e-6);
+});
