@@ -4,6 +4,7 @@
 import { packRectangles } from './maxrects.js';
 import { betterNest, measureNest } from './nest-quality.js';
 import { compactPlan } from './compact-plan.js';
+import { contourContactPositions } from './contour-search.js';
 const EPS = 1e-9;
 // Cuántas piezas recientes se usan como referencia para generar posiciones (equilibrio velocidad/precisión)
 const RECENT = 15;
@@ -326,6 +327,21 @@ function findPosition(sh, v, policy = 'bottom-left') {
         if (tries > 3500) break;
       }
       if (tries > 3500) break;
+    }
+  }
+  // Explorar contactos de contorno sobre piezas ya colocadas. Esto
+  // permite que un entrante real reciba una pieza menor incluso cuando
+  // los rectángulos envolventes se solaparían.
+  if (sh.items.length<=45 && v.poly.length<=240) {
+    let extra=0;
+    const nearby=refs.slice(-24);
+    for(const it of nearby){
+      const points=contourContactPositions(v.poly,it.poly,g,320);
+      for(const [x,y] of points){
+        if(++extra>2700)break;
+        evaluate(x,y);
+      }
+      if(extra>2700)break;
     }
   }
   if (!candidates.length) return null;
