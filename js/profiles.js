@@ -182,6 +182,7 @@ function newProfile() {
     material: 'Acero al carbón',
     section: '',
     stockLength: 6000,
+    stockLengths: [],
     kerf: 3,
     trimStart: 0,
     trimEnd: 0,
@@ -243,6 +244,11 @@ function renderProfiles() {
       invalidateProfiles();
     });
     const stock = makeInput('number', fromMM(p.stockLength), (v) => { p.stockLength = v === null ? NaN : toMM(v); invalidateProfiles(); }, '6');
+    const otherStocks=makeInput('text',(p.stockLengths||[]).map(n=>String(Number(fromMM(n).toFixed(5)))).join('; '),(v)=>{
+      const raw=String(v||'').split(';').map(s=>s.trim()).filter(Boolean);
+      p.stockLengths=raw.map(s=>Number(s)*factor());
+      invalidateProfiles();
+    },'Ej. 6; 12');
     const kerf = makeInput('number', fromMM(p.kerf), (v) => { p.kerf = v === null ? NaN : toMM(v); invalidateProfiles(); }, '0.003');
     const trimStart = makeInput('number', fromMM(p.trimStart), (v) => { p.trimStart = v === null ? NaN : toMM(v); invalidateProfiles(); });
     const trimEnd = makeInput('number', fromMM(p.trimEnd), (v) => { p.trimEnd = v === null ? NaN : toMM(v); invalidateProfiles(); });
@@ -253,6 +259,7 @@ function renderProfiles() {
       field('Material', material, 'Selecciona una opción comercial o escribe otro material.'),
       field('Sección / medida comercial', section, 'Las opciones cambian según el tipo de perfil. Puedes registrar una medida especial.'),
       field('Longitud de barra comercial (' + unit() + ')', stock, 'Longitud inicial: 6 m'),
+      field('Otras longitudes disponibles (' + unit() + ')', otherStocks, 'Opcional. Separa las medidas con punto y coma (;). Se comparan opciones por material total comprado.'),
       field('Ancho de corte / kerf (' + unit() + ')', kerf, 'Valor inicial editable: 3 mm. Se descuenta una pasada por pieza; confirma el ancho real de tu sierra.'),
       field('Despunta inicial (' + unit() + ')', trimStart, 'Longitud descartada total, incluyendo el kerf de esa operación'),
       field('Despunta final (' + unit() + ')', trimEnd, 'Longitud descartada total, incluyendo el kerf de esa operación'),
@@ -347,7 +354,9 @@ function validateProfiles() {
     if (!p.family || !String(p.material || '').trim() || !String(p.section || '').trim()) {
       return 'Completa tipo, material y sección del ' + label + '.';
     }
-    if (!(p.stockLength > 0) || !(p.kerf >= 0) || !(p.trimStart >= 0) || !(p.trimEnd >= 0) || !(p.minReusable >= 0)) {
+    if (!(p.stockLength > 0) || !(p.kerf >= 0) || !(p.trimStart >= 0) || !(p.trimEnd >= 0) || !(p.minReusable >= 0) ||
+        !Array.isArray(p.stockLengths||[]) || (p.stockLengths||[]).length>12 ||
+        (p.stockLengths||[]).some(v=>!Number.isFinite(v)||v<=p.trimStart+p.trimEnd)) {
       return 'Revisa longitud comercial, kerf y despuntes de ' + label + '.';
     }
     if (p.stockLength <= p.trimStart + p.trimEnd) {
@@ -440,7 +449,7 @@ function renderResult() {
       const card = el('div', { className: 'p-bar-card' });
       card.append(el('div', { className: 'p-bar-heading' }, [
         el('strong', { textContent: 'Barra ' + bar.index }),
-        el('span', { textContent: 'Piezas: ' + bar.items.length + ' · Sobrante: ' + fmt(bar.remaining) }),
+        el('span', { textContent: 'Barra: ' + fmt(bar.stockLength||group.profile.stockLength) + ' · Piezas: ' + bar.items.length + ' · Sobrante: ' + fmt(bar.remaining) }),
       ]));
       const track = el('div', { className: 'p-bar-track', title: 'Distribución proporcional de la barra' });
       const addSegment = (className, grow, title, label) => {
@@ -666,14 +675,14 @@ function checkProfileProject(data) {
   return data.profiles.map((p,i)=>{
     if(!p||!Array.isArray(p.cuts)||p.cuts.length>5000)
       throw new Error('Lista de cortes inválida.');
-    const numbers=[p.stockLength,p.kerf,p.trimStart,p.trimEnd,p.minReusable??300];
+    const numbers=[p.stockLength,p.kerf,p.trimStart,p.trimEnd,p.minReusable??300,...(p.stockLengths||[])];
     if(numbers.some(n=>typeof n!=='number'||!Number.isFinite(n)||n<0)||
        p.stockLength<=p.trimStart+p.trimEnd)
       throw new Error('Longitudes de barra inválidas.');
     return {id:i+1,family:String(p.family||'').slice(0,120),
       material:String(p.material||'').slice(0,120),
       section:String(p.section||'').slice(0,150),
-      stockLength:p.stockLength,kerf:p.kerf,
+      stockLength:p.stockLength,stockLengths:(p.stockLengths||[]).slice(),kerf:p.kerf,
       trimStart:p.trimStart,trimEnd:p.trimEnd,minReusable:p.minReusable??300,
       cuts:p.cuts.map((c,j)=>{
         if(typeof c.length!=='number'||!Number.isFinite(c.length)||
