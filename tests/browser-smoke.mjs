@@ -28,8 +28,17 @@ try {
   });
   await page.locator('#pieces tr').first().waitFor();
   assert.equal(await page.locator('#pieces tr').count(),1);
+  await page.locator('#pieces tr').first().locator('select').nth(0).selectOption('Acero al carbón');
+  await page.locator('#pieces tr').first().locator('select').nth(1).selectOption('Calibre 11');
+  await page.locator('[data-panel="sheetsPanel"]').click();
   await page.locator('#addDef').click();
   assert.equal(await page.locator('#defs .defcard').count(),1);
+  await page.locator('#defs .defcard').first().locator('select').nth(0).selectOption('Acero al carbón');
+  await page.locator('#defs .defcard').first().locator('select').nth(1).selectOption('Calibre 11');
+  await page.locator('#calc').click();
+  await page.locator('#summary').getByText(/Láminas necesarias/).waitFor({timeout:20000});
+  assert.equal(await page.locator('#resultPanel').isVisible(),true);
+  assert.equal(await page.locator('#exportCutList').isEnabled(),true);
   assert.deepEqual(errors,[],'Errores de JavaScript en el navegador: '+errors.join('; '));
   console.log('Browser smoke: OK (navegación, DXF y ambos módulos)');
 } finally {
