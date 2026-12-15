@@ -420,6 +420,7 @@ async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bo
 
     if (!placed) {
       for (const def of defs) {
+        if (Number.isInteger(def.available) && sheets.filter(sh=>sh.def.id===def.id).length>=def.available) continue;
         const sh = newSheet(def);
         const pl = bestPlacement(sh, inst, policy);
         if (pl) { addItem(sh, pl); sheets.push(sh); placed = true; break; }
