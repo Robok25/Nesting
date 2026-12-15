@@ -380,3 +380,30 @@ test('perfiles: combinaciones de longitudes conservan piezas y balance',()=>{
   assert.equal(r.bars.flatMap(b=>b.items).length,9);
   assert.ok(Math.abs(r.net+r.kerf+r.trims+r.remnant-r.gross)<1e-6);
 });
+
+test('motor poligonal con gap cero aprovecha borde compartido sin invadir piezas', async () => {
+  const parts=[piece('Cuadro',50,50,4)];
+  const defs=[{id:'justa',W:100,H:100,margin:0,gap:0,angles:[0,90]}];
+  const plan=await nestGroup({pieces:parts,defs,singlePass:true});
+  assert.equal(plan.sheets.length,1);
+  assert.equal(plan.unplaced.length,0);
+  assert.ok(validateNestResult(plan,parts).ok);
+  for(const sh of plan.sheets){
+    for(let i=0;i<sh.items.length;i++)for(let j=i+1;j<sh.items.length;j++){
+      const a=sh.items[i].bb,b=sh.items[j].bb;
+      const overlapX=Math.min(a.maxX,b.maxX)-Math.max(a.minX,b.minX);
+      const overlapY=Math.min(a.maxY,b.maxY)-Math.max(a.minY,b.minY);
+      assert.ok(overlapX<=1e-7||overlapY<=1e-7);
+    }
+  }
+});
+test('motor poligonal con gap positivo conserva distancia real', async () => {
+  const parts=[piece('Cuadro',50,50,4)];
+  const defs=[{id:'separada',W:102,H:102,margin:0,gap:2,angles:[0,90]}];
+  const plan=await nestGroup({pieces:parts,defs,singlePass:true});
+  assert.equal(plan.sheets.length,1);
+  assert.ok(validateNestResult(plan,parts).ok);
+  for(const sh of plan.sheets)for(let i=0;i<sh.items.length;i++)
+    for(let j=i+1;j<sh.items.length;j++)
+      assert.ok(polyDistance(sh.items[i].poly,sh.items[j].poly)>=2-1e-7);
+});
