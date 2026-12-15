@@ -488,6 +488,24 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
   return best;
 }
 
+// Con gap cero se permite tocar aristas, pero NO solapar interiores.
+// Comprueba cruces propios y puntos interiores sin clasificar como
+// colisión los vértices situados exactamente sobre una arista.
+function strictInside(point, poly) {
+  for (let i = 0; i < poly.length; i++) {
+    if (segDist(point, poly[i], poly[(i + 1) % poly.length]) < 1e-7) return false;
+  }
+  return inside(point, poly);
+}
+function interiorsOverlap(A, B) {
+  for (let i=0;i<A.length;i++)
+    for (let j=0;j<B.length;j++)
+      if (segInter(A[i], A[(i+1)%A.length], B[j], B[(j+1)%B.length])) return true;
+  if (A.some(p=>strictInside(p,B)) || B.some(p=>strictInside(p,A))) return true;
+  return (strictInside(centroid(A),A) && strictInside(centroid(A),B)) ||
+    (strictInside(centroid(B),B) && strictInside(centroid(B),A));
+}
+
 // Comprobación independiente del plan antes de permitir usarlo en fabricación.
 // Devuelve un reporte legible si algo incumple dimensiones o separación.
 export function validateNestResult(plan, pieces) {
@@ -498,7 +516,7 @@ export function validateNestResult(plan, pieces) {
   for (const name of plan.unplaced) counted.set(name, (counted.get(name) || 0) + 1);
   for (let si = 0; si < plan.sheets.length; si++) {
     const sh = plan.sheets[si];
-    const d = sh.def, gap = Math.max(d.gap, 0.01);
+    const d = sh.def, gap = Math.max(d.gap, 0);
     for (let i = 0; i < sh.items.length; i++) {
       const a = sh.items[i];
       counted.set(a.name, (counted.get(a.name) || 0) + 1);
@@ -510,8 +528,11 @@ export function validateNestResult(plan, pieces) {
       }
       for (let j = i + 1; j < sh.items.length; j++) {
         const other = sh.items[j];
-        if (rectGap(a.bb, other.bb) >= gap - 1e-6) continue;
-        if (polyDistance(a.poly, other.poly) < gap - 1e-6) {
+        if (rectGap(a.bb, other.bb) > gap + 1e-7) continue;
+        const invalid = gap > 0
+          ? polyDistance(a.poly, other.poly) < gap - 1e-6
+          : interiorsOverlap(a.poly, other.poly);
+        if (invalid) {
           issues.push('Separación insuficiente en lámina ' + (si + 1) +
             ': ' + a.name + ' / ' + other.name);
         }
