@@ -239,7 +239,10 @@ $('remnantFile').addEventListener('change',async(e)=>{
   }
   try{
     const data=readRemnantInventory(JSON.parse(await file.text()));
-    const imported=remnantToSheetDefs(data,nextId,unitMode);
+    if(!$('confirmRemnantMeasurements').checked)
+      throw new Error('Marca la confirmación después de medir físicamente todos los retazos.');
+    const verified={...data,items:data.items.map(i=>({...i,verified:true}))};
+    const imported=remnantToSheetDefs(verified,nextId,unitMode);
     if(!imported.length)throw new Error('El inventario no tiene retazos.');
     // Se exige verificación en el JSON para impedir cortar con medidas
     // estimadas automáticamente que aún no se han contrastado.
