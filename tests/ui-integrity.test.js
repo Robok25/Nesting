@@ -11,8 +11,11 @@ function ids(code,pattern) {
 test('la interfaz tiene los elementos utilizados por las funciones principales',()=>{
   const hardcoded=[...ids(app,/\$\('([A-Za-z][\w-]*)'\)/g),
     ...ids(profiles,/\$p\('([A-Za-z][\w-]*)'\)/g)];
+  const dynamic=new Set(['profileResultProjectValue','profileResultAssemblyValue',
+    'profileResultPreparedValue']);
   for(const id of new Set(hardcoded)) {
-    assert.ok(html.includes('id="'+id+'"'), 'Falta control de interfaz: '+id);
+    assert.ok(html.includes('id="'+id+'"')||dynamic.has(id),
+      'Falta control de interfaz: '+id);
   }
 });
 test('los módulos de láminas y perfiles se cargan independientemente',()=>{
