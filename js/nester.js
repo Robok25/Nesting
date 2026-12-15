@@ -122,6 +122,7 @@ function newSheet(def) {
     grid: new Map(),
     cs,
     used: 0,
+    bounds: { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
     fail: new Set(), // piezas que ya no caben aquí (las láminas solo se llenan, nunca se vacían)
   };
 }
@@ -134,6 +135,10 @@ function addItem(sh, pl) {
   const idx = sh.items.length;
   sh.items.push(pl);
   sh.used += pl.area;
+  sh.bounds.minX = Math.min(sh.bounds.minX, pl.bb.minX);
+  sh.bounds.minY = Math.min(sh.bounds.minY, pl.bb.minY);
+  sh.bounds.maxX = Math.max(sh.bounds.maxX, pl.bb.maxX);
+  sh.bounds.maxY = Math.max(sh.bounds.maxY, pl.bb.maxY);
   const [i0, i1, j0, j1] = cellRange(pl.bb, sh.cs);
   for (let i = i0; i <= i1; i++) {
     for (let j = j0; j <= j1; j++) {
@@ -228,75 +233,127 @@ function contactScore(sh, v, x, y) {
   return total;
 }
 
-// Entre varias posiciones factibles, elige la de mayor contacto perimetral.
-// En empate, la más baja y luego la más a la izquierda.
-function findPosition(sh, v) {
+// Un acomodo útil no es simplemente una posición válida: debe dejar superficies
+// compactas y reducir huecos fragmentados. La selección es determinista.
+// Las tres políticas prueban desde abajo, desde la izquierda y por envolvente.
+function compactMetrics(sh, v, x, y, policy) {
+  const maxX = Math.max(x + v.bb.maxX, sh.bounds.maxX);
+  const maxY = Math.max(y + v.bb.maxY, sh.bounds.maxY);
+  const minX = Math.min(x, sh.bounds.minX);
+  const minY = Math.min(y, sh.bounds.minY);
+  const W = sh.ctx.W, H = sh.ctx.H;
+  const nx = (maxX - sh.ctx.margin) / W;
+  const ny = (maxY - sh.ctx.margin) / H;
+  const occupiedEnvelope = (maxX - minX) * (maxY - minY) / (W * H);
+  const xPos = x / W, yPos = y / H;
+  let priority;
+  if (policy === 'left-bottom') {
+    priority = xPos * 4 + yPos + occupiedEnvelope * 1.5;
+  } else if (policy === 'compact') {
+    priority = occupiedEnvelope * 5 + (nx + ny) * 1.25 + (xPos + yPos) * 0.15;
+  } else {
+    priority = yPos * 4 + xPos + occupiedEnvelope * 1.5;
+  }
+  return priority;
+}
+
+function findPosition(sh, v, policy = 'bottom-left') {
   const { W, H, margin, g } = sh.ctx;
-  const K = 15;
-  const xs = new Set([margin]), ys = new Set([margin]);
-  const refs = sh.items.length > RECENT ? sh.items.slice(-RECENT) : sh.items;
+  const maxX = W - margin - v.bb.maxX, maxY = H - margin - v.bb.maxY;
+  if (maxX < margin - EPS || maxY < margin - EPS) return null;
+  if (!sh.items.length) return { x: margin, y: margin, score: 0 };
+
+  // Índice espacial para colisiones; referencias tanto recientes como antiguas
+  // para que las piezas pequeñas puedan rellenar huecos entre piezas grandes.
+  const refs = sh.items.length <= 50 ? sh.items :
+    [...sh.items.slice(0, 20), ...sh.items.slice(-30)];
+  const xs = new Set([margin, maxX]);
+  const ys = new Set([margin, maxY]);
+  const addX = (x) => { if (x >= margin - EPS && x <= maxX + EPS) xs.add(Math.max(margin, Math.min(maxX, x))); };
+  const addY = (y) => { if (y >= margin - EPS && y <= maxY + EPS) ys.add(Math.max(margin, Math.min(maxY, y))); };
   for (const it of refs) {
     const b = it.bb;
-    xs.add(b.maxX + g); xs.add(b.minX - v.bb.maxX - g); xs.add(b.minX);
-    ys.add(b.maxY + g); ys.add(b.minY - v.bb.maxY - g); ys.add(b.minY);
+    addX(b.maxX + g);
+    addX(b.minX - v.bb.maxX - g);
+    addX(b.minX);
+    addX(b.maxX - v.bb.maxX);
+    addY(b.maxY + g);
+    addY(b.minY - v.bb.maxY - g);
+    addY(b.minY);
+    addY(b.maxY - v.bb.maxY);
   }
-  const X = [...xs].filter((x) => x >= margin - EPS && x <= W - margin - v.bb.maxX + EPS).sort((a, b) => a - b);
-  const Y = [...ys].filter((y) => y >= margin - EPS && y <= H - margin - v.bb.maxY + EPS).sort((a, b) => a - b);
 
-  const feas = [];
-  outer: for (const y of Y) {
-    for (const x of X) {
-      if (feasible(sh, v, x, y)) {
-        feas.push({ x, y });
-        if (feas.length >= K) break outer;
+  // Evalúa múltiples posiciones, no solo las primeras 15 factibles.
+  // Esto impide que el contacto perimetral mande piezas a zonas aleatorias.
+  const X = [...xs].sort((a, b) => a - b);
+  const Y = [...ys].sort((a, b) => a - b);
+  const candidates = [];
+  const limit = sh.items.length < 50 ? 3000 : 1400;
+  let tested = 0;
+  const evaluate = (x, y) => {
+    if (x < margin - EPS || y < margin - EPS || x > maxX + EPS || y > maxY + EPS) return;
+    if (!feasible(sh, v, x, y)) return;
+    candidates.push({ x, y, score: compactMetrics(sh, v, x, y, policy) });
+  };
+  const outer = policy === 'left-bottom' ? X : Y;
+  const inner = policy === 'left-bottom' ? Y : X;
+  for (const a of outer) {
+    for (const b of inner) {
+      if (++tested > limit) break;
+      if (policy === 'left-bottom') evaluate(a, b);
+      else evaluate(b, a);
+    }
+    if (tested > limit) break;
+  }
+
+  // En piezas cóncavas, alinear vértices puede cerrar espacios que la caja
+  // envolvente nunca detectaría.
+  if (sh.items.length <= 55) {
+    const verts = sampleVerts(v.poly, 8);
+    let tries = 0;
+    for (const it of refs) {
+      for (const [ax, ay] of sampleVerts(it.poly, 8)) {
+        for (const [px, py] of verts) {
+          if (++tries > 3500) break;
+          const x = ax - px, y = ay - py;
+          evaluate(x + g, y);
+          evaluate(x, y + g);
+          evaluate(x + g, y + g);
+        }
+        if (tries > 3500) break;
       }
+      if (tries > 3500) break;
     }
   }
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => a.score - b.score || a.y - b.y || a.x - b.x);
 
-  // Posiciones donde un vértice de la pieza toca un vértice de una pieza colocada
-  const pv = sampleVerts(v.poly);
-  const vc = [];
-  for (const it of refs) {
-    for (const [ax, ay] of sampleVerts(it.poly)) {
-      for (const [px, py] of pv) {
-        const x0 = ax - px, y0 = ay - py;
-        vc.push(
-          { x: x0 + g, y: y0 }, { x: x0, y: y0 + g }, { x: x0 + g, y: y0 + g },
-          { x: x0 - g, y: y0 }, { x: x0, y: y0 - g }
-        );
-      }
-    }
-  }
-  vc.sort((p, q) => (p.y - q.y) || (p.x - q.x));
-  let nv = 0;
-  for (const c of vc) {
-    if (feasible(sh, v, c.x, c.y)) {
-      feas.push(c);
-      if (++nv >= K) break;
-    }
-  }
-
-  let best = null;
-  if (feas.length) {
-    const minY = Math.min(...feas.map((c) => c.y));
-    const band = minY + v.bb.maxY * BAND;
-    for (let i = feas.length - 1; i >= 0; i--) if (feas[i].y > band) feas.splice(i, 1);
-  }
-  for (const c of feas) {
+  // Entre posiciones de compactación comparable, aprovechar el contacto
+  // real del perímetro para reducir regiones de sobrante fragmentadas.
+  const bestScore = candidates[0].score;
+  let best = candidates[0], contact = -1;
+  for (const c of candidates.slice(0, 8)) {
+    if (c.score > bestScore + 0.015) break;
     const sc = contactScore(sh, v, c.x, c.y);
-    if (!best || sc > best.score + 1e-9 || (Math.abs(sc - best.score) <= 1e-9 && before(c, best))) {
-      best = { x: c.x, y: c.y, score: sc };
+    if (sc > contact + 1e-8 || (Math.abs(sc - contact) <= 1e-8 && c.score < best.score)) {
+      best = c;
+      contact = sc;
     }
   }
   return best;
 }
 
-function bestPlacement(sh, inst) {
+function bestPlacement(sh, inst, policy = 'bottom-left') {
   let best = null;
   for (const v of variantsFor(inst, sh.def)) {
-    const pos = findPosition(sh, v);
+    const pos = findPosition(sh, v, policy);
     if (!pos) continue;
-    if (!best || pos.score > best.pos.score + 1e-9 || (Math.abs(pos.score - best.pos.score) <= 1e-9 && before(pos, best.pos))) best = { pos, v };
+    if (!best || pos.score < best.pos.score - EPS ||
+        (Math.abs(pos.score - best.pos.score) <= EPS &&
+         (pos.y < best.pos.y - EPS ||
+          (Math.abs(pos.y - best.pos.y) <= EPS && pos.x < best.pos.x)))) {
+      best = { pos, v };
+    }
   }
   if (!best) return null;
   const { x, y } = best.pos, v = best.v;
@@ -312,7 +369,7 @@ function bestPlacement(sh, inst) {
 
 // pieces: [{ name, outer, holes, area, qty }]   defs: [{ id, W, H, margin, gap, angles }]
 // Devuelve sheets: [{ def, items }] y unplaced: nombres de piezas que no caben.
-async function nestPass({ pieces, defs, onProgress, order = 'area' }) {
+async function nestPass({ pieces, defs, onProgress, order = 'area', policy = 'bottom-left' }) {
   const instances = [];
   for (const pc of pieces) {
     for (let k = 0; k < pc.qty; k++) {
@@ -324,6 +381,7 @@ async function nestPass({ pieces, defs, onProgress, order = 'area' }) {
   const space = (inst) => { const b = bbox(inst.outer); return (b.maxX - b.minX) * (b.maxY - b.minY); };
   if (order === 'envelope') instances.sort((a, b) => space(b) - space(a) || b.area - a.area);
   else if (order === 'small-first') instances.sort((a, b) => a.area - b.area || space(b) - space(a));
+  else if (order === 'longest') instances.sort((a, b) => { const x = bbox(a.outer), y = bbox(b.outer); return Math.max(y.maxX - y.minX, y.maxY - y.minY) - Math.max(x.maxX - x.minX, x.maxY - x.minY) || b.area - a.area; });
   else instances.sort((a, b) => b.area - a.area);
 
   const sheets = [];
@@ -336,7 +394,7 @@ async function nestPass({ pieces, defs, onProgress, order = 'area' }) {
     for (const sh of sheets) {
       if (sh.fail.has(inst.name)) continue;
       if (inst.area > sh.ctx.W * sh.ctx.H - sh.used) { sh.fail.add(inst.name); continue; }
-      const pl = bestPlacement(sh, inst);
+      const pl = bestPlacement(sh, inst, policy);
       if (pl) { addItem(sh, pl); placed = true; break; }
       sh.fail.add(inst.name);
     }
@@ -344,7 +402,7 @@ async function nestPass({ pieces, defs, onProgress, order = 'area' }) {
     if (!placed) {
       for (const def of defs) {
         const sh = newSheet(def);
-        const pl = bestPlacement(sh, inst);
+        const pl = bestPlacement(sh, inst, policy);
         if (pl) { addItem(sh, pl); sheets.push(sh); placed = true; break; }
       }
     }
@@ -369,24 +427,35 @@ function planScore(plan) {
     missing: plan.unplaced.length,
     stockArea: plan.sheets.reduce((sum, sh) => sum + sh.def.W * sh.def.H, 0),
     count: plan.sheets.length,
+    compactness: plan.sheets.reduce((sum, sh) => {
+      if (!sh.items.length) return sum;
+      const maxX = Math.max(...sh.items.map((it) => it.bb.maxX));
+      const maxY = Math.max(...sh.items.map((it) => it.bb.maxY));
+      return sum + (maxX - sh.def.margin) * (maxY - sh.def.margin) / (sh.def.W * sh.def.H);
+    }, 0),
   };
 }
 function betterPlan(a, b) {
   const x = planScore(a), y = planScore(b);
   return x.missing < y.missing ||
     (x.missing === y.missing && (x.stockArea < y.stockArea - EPS ||
-    (Math.abs(x.stockArea - y.stockArea) <= EPS && x.count < y.count)));
+    (Math.abs(x.stockArea - y.stockArea) <= EPS && (x.count < y.count ||
+    (x.count === y.count && x.compactness < y.compactness - EPS)))));
 }
 
 export async function nestGroup({ pieces, defs, onProgress, singlePass = false }) {
   const count = pieces.reduce((total, p) => total + p.qty, 0);
-  const strategies = [{ order: 'area', defs }];
-  // Limitar el esfuerzo para preservar la respuesta en equipos modestos.
-  if (!singlePass && count <= 200) {
-    strategies.push({ order: 'envelope', defs: [...defs].sort((a, b) => a.W * a.H - b.W * b.H) });
+  const byArea = [...defs].sort((a, b) => a.W * a.H - b.W * b.H);
+  const strategies = [{ order: 'area', policy: 'bottom-left', defs: byArea }];
+  if (!singlePass && count <= 250) {
+    strategies.push({ order: 'envelope', policy: 'compact', defs: byArea });
   }
-  if (!singlePass && count <= 70) {
-    strategies.push({ order: 'small-first', defs: [...defs].sort((a, b) => a.W * a.H - b.W * b.H) });
+  if (!singlePass && count <= 120) {
+    strategies.push({ order: 'longest', policy: 'left-bottom', defs: byArea });
+    strategies.push({ order: 'area', policy: 'compact', defs: byArea });
+  }
+  if (!singlePass && count <= 40) {
+    strategies.push({ order: 'small-first', policy: 'bottom-left', defs: byArea });
   }
   let best = null;
   for (let i = 0; i < strategies.length; i++) {
@@ -395,9 +464,51 @@ export async function nestGroup({ pieces, defs, onProgress, singlePass = false }
       pieces,
       defs: strategy.defs,
       order: strategy.order,
+      policy: strategy.policy,
       onProgress: onProgress && ((done, total) => onProgress(i * total + done, strategies.length * total)),
     });
     if (!best || betterPlan(candidate, best)) best = candidate;
   }
+  const check = validateNestResult(best, pieces);
+  if (!check.ok) throw new Error('El plan no pasó la verificación geométrica: ' + check.issues.slice(0, 3).join('; '));
   return best;
+}
+
+// Comprobación independiente del plan antes de permitir usarlo en fabricación.
+// Devuelve un reporte legible si algo incumple dimensiones o separación.
+export function validateNestResult(plan, pieces) {
+  const issues = [];
+  const expected = new Map();
+  for (const p of pieces) expected.set(p.name, (expected.get(p.name) || 0) + p.qty);
+  const counted = new Map();
+  for (const name of plan.unplaced) counted.set(name, (counted.get(name) || 0) + 1);
+  for (let si = 0; si < plan.sheets.length; si++) {
+    const sh = plan.sheets[si];
+    const d = sh.def, gap = Math.max(d.gap, 0.01);
+    for (let i = 0; i < sh.items.length; i++) {
+      const a = sh.items[i];
+      counted.set(a.name, (counted.get(a.name) || 0) + 1);
+      const b = a.bb;
+      if (b.minX < d.margin - 1e-6 || b.minY < d.margin - 1e-6 ||
+          b.maxX > d.W - d.margin + 1e-6 ||
+          b.maxY > d.H - d.margin + 1e-6) {
+        issues.push('Pieza fuera de límites en lámina ' + (si + 1) + ': ' + a.name);
+      }
+      for (let j = i + 1; j < sh.items.length; j++) {
+        const other = sh.items[j];
+        if (rectGap(a.bb, other.bb) >= gap - 1e-6) continue;
+        if (polyDistance(a.poly, other.poly) < gap - 1e-6) {
+          issues.push('Separación insuficiente en lámina ' + (si + 1) +
+            ': ' + a.name + ' / ' + other.name);
+        }
+      }
+    }
+  }
+  for (const [name, qty] of expected) {
+    if ((counted.get(name) || 0) !== qty) issues.push('Cantidad incorrecta: ' + name);
+  }
+  for (const name of counted.keys()) {
+    if (!expected.has(name)) issues.push('Pieza no solicitada: ' + name);
+  }
+  return { ok: issues.length === 0, issues };
 }

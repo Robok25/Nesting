@@ -95,3 +95,46 @@ test('perfiles: todas las piezas caben sin perder longitudes', () => {
   assert.equal(r.bars.flatMap((b) => b.items).length, 6);
   assert.ok(r.bars.length <= 3);
 });
+
+test('caso de lámina con piezas grandes y rellenos pequeños: todas caben sin colisión', async () => {
+  // Regresión orientada a acomodos parecidos al ejemplo de fabricación.
+  const parts = [
+    piece('Panel', 345, 920, 3),
+    piece('Traviesa', 600, 120, 4),
+    piece('Soporte', 95, 210, 6),
+    piece('Oreja', 65, 85, 6),
+  ];
+  const W = 1220, H = 2440, gap = 3, margin = 10;
+  const result = await nestGroup({
+    pieces: parts,
+    defs: [{ id: 'original', W, H, gap, margin, angles: [0, 90] }],
+  });
+  assert.equal(result.unplaced.length, 0, 'Ninguna pieza del conjunto debe quedar fuera');
+  assert.equal(result.sheets.reduce((n, sh) => n + sh.items.length, 0), 19);
+  for (const sh of result.sheets) {
+    for (const item of sh.items) {
+      assert.ok(item.bb.minX >= margin - 1e-8);
+      assert.ok(item.bb.minY >= margin - 1e-8);
+      assert.ok(item.bb.maxX <= W - margin + 1e-8);
+      assert.ok(item.bb.maxY <= H - margin + 1e-8);
+    }
+    for (let i = 0; i < sh.items.length; i++) {
+      for (let j = i + 1; j < sh.items.length; j++) {
+        assert.ok(polyDistance(sh.items[i].poly, sh.items[j].poly) >= gap - 1e-7,
+          'Todas las piezas deben conservar separación de corte');
+      }
+    }
+  }
+});
+
+test('optimización determinista: mismo resultado con mismos datos', async () => {
+  const args = {
+    pieces: [piece('Grande', 180, 130, 3), piece('Chico', 35, 45, 5)],
+    defs: [def('lamina', 400, 320)],
+  };
+  const a = await nestGroup(args);
+  const b = await nestGroup(args);
+  const summary = (res) => res.sheets.map(sh => sh.items.map(it =>
+    [it.name, it.angle, it.bb.minX, it.bb.minY]));
+  assert.deepEqual(summary(a), summary(b));
+});
