@@ -722,6 +722,12 @@
         <p class="small">Agrega un tipo de lámina por cada combinación de material, calibre y medida que tengas. Cada pieza se acomoda solo en las láminas de su mismo material y calibre.</p>
         <div id="defs"></div>
         <button id="addDef" class="secondary">+ Agregar tipo de lámina</button>
+        <div class="result-actions" style="margin-top:12px;flex-wrap:wrap">
+          <button type="button" id="importRemnants" class="secondary">Importar retazos verificados</button>
+          <input id="remnantFile" type="file" accept=".json,application/json" hidden>
+          <span id="remnantStatus" class="small" role="status" aria-live="polite"></span>
+        </div>
+        <p class="small">Los retazos se importan como láminas limitadas por su cantidad disponible. Deben haberse medido y marcado como verificados antes de utilizarlos.</p>
         <div class="calc-bar">
           <button id="calc">Calcular nesting</button>
           <div id="status" class="status" aria-live="polite"></div>
@@ -738,9 +744,11 @@
           <button id="exportDxf" disabled>Guardar DXF del nesting</button>
           <button id="exportCutList" class="secondary" disabled>Exportar lista CSV</button>
           <button id="exportRemnants" class="secondary" disabled>Exportar retazos CSV</button>
+          <button id="saveRemnantInventory" class="secondary" disabled>Guardar inventario de retazos</button>
+          <button id="cutSequence" class="secondary" disabled>Orden de corte CSV</button>
           <button id="discard" class="danger">Crear nuevo cálculo</button>
         </div>
-        <p class="pdf-note">Guardar el PDF no borra tu cálculo. Puedes regresar a archivos o láminas, hacer ajustes y volver a generar el documento.</p>
+        <p class="pdf-note">El orden de corte CSV es una guía geométrica: recortes interiores antes de contornos exteriores. No es G-code ni puede ejecutarse directamente en CNC. Guardar el PDF no borra tu cálculo. Puedes regresar a archivos o láminas, hacer ajustes y volver a generar el documento.</p>
         <div id="pdfStatus" class="status" aria-live="polite"></div>
         <div id="summary"></div>
         <div id="results"></div>
@@ -815,7 +823,7 @@
       b.textContent = 'Error en la app: ' + e.message + ' (línea ' + e.lineno + '). Cierra la app y vuelve a abrirla; si sigue, mándame este texto.';
     });
   </script>
-  <script type="module" src="./js/app.js?v=30"></script>
+  <script type="module" src="./js/app.js?v=31"></script>
   <script type="module" src="./js/profiles.js?v=5"></script>
 </body>
 </html>
