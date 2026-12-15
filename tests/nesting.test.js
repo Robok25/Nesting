@@ -63,8 +63,12 @@ test('lee una polilínea DXF cerrada y calcula área', () => {
   assert.equal(geom.holes.length, 0);
 });
 
-test('rechaza arcos bulge sin interpolación para evitar cortes equivocados', () => {
-  assert.throws(() => parseDXF(dxf(rectangle(30, 20), 0.5)), /bulge/);
+test('interpola bulge circular sin perder contorno ni área', () => {
+  const arc=parseDXF(dxf(rectangle(30, 20), 0.5));
+  assert.ok(arc.outer.length>4);
+  assert.ok(Number.isFinite(arc.area)&&arc.area>600);
+  const flat=parseDXF(dxf(rectangle(30, 20), 0));
+  assert.ok(Math.abs(flat.area-600)<1e-7);
 });
 
 test('rechaza contornos DXF autointersecados', () => {
