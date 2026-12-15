@@ -40,6 +40,25 @@ try {
   assert.match(await page.locator('#summary p.big').innerText(),/Láminas necesarias: 1/);
   assert.equal(await page.locator('#resultPanel').isVisible(),true);
   assert.equal(await page.locator('#exportCutList').isEnabled(),true);
+  assert.equal(await page.locator('#cutSequence').isEnabled(),true);
+  const sequenceDownload=page.waitForEvent('download');
+  await page.locator('#cutSequence').click();
+  assert.match((await sequenceDownload).suggestedFilename(),/orden_corte\.csv/);
+  const inventoryDownload=page.waitForEvent('download');
+  await page.locator('#saveRemnantInventory').click();
+  assert.match((await inventoryDownload).suggestedFilename(),/inventario_retazos\.json/);
+  await page.locator('[data-panel="sheetsPanel"]').click();
+  await page.locator('#confirmRemnantMeasurements').check();
+  await page.locator('#remnantFile').setInputFiles({
+    name:'retazos.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({
+      format:'nesting-remnant-inventory',version:1,unit:'mm',
+      items:[{id:'TEST-1',W:250,H:200,material:'Acero al carbón',
+        calibre:'Calibre 11',qty:1,verified:false,source:'Retazo medido'}],
+    })),
+  });
+  await page.getByText(/retazo\(s\) importados/).waitFor();
+  assert.equal(await page.locator('#defs .defcard').count(),2);
   assert.deepEqual(errors,[],'Errores de JavaScript en el navegador: '+errors.join('; '));
   console.log('Browser smoke: OK (navegación, DXF y ambos módulos)');
 } finally {
