@@ -998,8 +998,10 @@ function exportDXF() {
     addText(offsetX, H + (unitMode === 'in' ? 1 : 25), unitMode === 'in' ? 0.18 : 4.5,
       `LAMINA ${sheetIndex + 1} | ${sh.def.material} | ${sh.def.calibre} | ${W} x ${H} ${unitLabel()}`);
     sh.items.forEach((it, index) => {
-      addPolyline(it.poly, 'PARTS', offsetX);
+      // Orden de entidades sugerido: recortes interiores antes del
+      // exterior. Los CAM pueden reordenar entidades al importar DXF.
       (it.holes || []).forEach((hole) => addPolyline(hole, 'HOLES', offsetX));
+      addPolyline(it.poly, 'PARTS', offsetX);
       const [cx, cy] = centroid(it.poly);
       const labelHeight = Math.max(Math.min(W, H) * 0.012, unitMode === 'in' ? 0.08 : 2.5);
       addText(offsetX + cx, cy, labelHeight, `${index + 1} - ${it.name}`);
