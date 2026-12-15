@@ -171,8 +171,13 @@ function chooseNext(sheet, pending, style, order, cache) {
     if(!global)return {index:i,fit:candidate};
     // Priorizar una region ajustada; en igualdad, pieza de mayor area
     // para evitar que piezas diminutas ocupen el ultimo espacio util.
-    const score=[...candidate.score.slice(0,3),-part.rank.area,
-      ...candidate.score.slice(3)];
+    // Iniciar cada lámina con la pieza mayor: los cortes pequeños
+    // deben rellenar el espacio residual, no fragmentarlo al principio.
+    // Después del anclaje se escoge el ajuste geométrico más estrecho.
+    const score=sheet.items.length===0
+      ? [-part.rank.area,...candidate.score]
+      : [...candidate.score.slice(0,3),-part.rank.area,
+          ...candidate.score.slice(3)];
     if(!choice||lexCompare(score,choice.score)<0)
       choice={index:i,fit:candidate,score};
   }
