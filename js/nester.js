@@ -294,10 +294,17 @@ function findPosition(sh, v, policy = 'bottom-left') {
   const X = [...xs].sort((a, b) => a - b);
   const Y = [...ys].sort((a, b) => a - b);
   const candidates = [];
+  const evaluated = new Set();
   const limit = sh.items.length < 50 ? 3000 : 1400;
   let tested = 0;
   const evaluate = (x, y) => {
     if (x < margin - EPS || y < margin - EPS || x > maxX + EPS || y > maxY + EPS) return;
+    // La retícula, los vértices y las fronteras NFP generan a menudo
+    // la misma traslación. Evitar comprobar una posición repetida ahorra
+    // colisiones poligonales sin reducir la búsqueda de lugares distintos.
+    const key = Math.round(x * 1e6) + ':' + Math.round(y * 1e6);
+    if (evaluated.has(key)) return;
+    evaluated.add(key);
     if (!feasible(sh, v, x, y)) return;
     candidates.push({ x, y, score: compactMetrics(sh, v, x, y, policy) });
   };
