@@ -1,5 +1,7 @@
 import { parseDXF } from './dxf.js';
 import { nestGroup, centroid } from './nester.js';
+import { createSheetProject, readSheetProject, projectFilename } from './project-io.js';
+import { freeRectangles } from './nest-quality.js';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
@@ -81,10 +83,12 @@ function dropdown(value, options, onChange, placeholder = 'Seleccionar...', disa
         if (![...n.options].some((o) => o.value === v)) n.insertBefore(el('option', { value: v, textContent: `Personalizado: ${v}` }), n.lastElementChild);
         n.value = v;
         onChange(v);
+        invalidateSheetResult();
       } else n.value = value || '';
       return;
     }
     onChange(n.value);
+    invalidateSheetResult();
   });
   return n;
 }
@@ -95,6 +99,7 @@ function invalidateSheetResult() {
   result = null;
   $('finalize').disabled = true;
   $('exportDxf').disabled = true;
+  $('exportCutList').disabled = true;
   $('summary').replaceChildren();
   $('results').replaceChildren();
   $('pdfStatus').textContent = 'Se modificaron las entradas. Vuelve a calcular para exportar un plano actualizado.';
@@ -113,6 +118,74 @@ $('addDef').addEventListener('click', invalidateSheetResult);
 $('bulkMaterialBtn').addEventListener('click', invalidateSheetResult);
 $('bulkCalibreBtn').addEventListener('click', invalidateSheetResult);
 
+// Copia explícita del proyecto, sin almacenamiento silencioso.
+function downloadLocal(content, filename, mime) {
+  const blob=new Blob([content],{type:mime});
+  const url=URL.createObjectURL(blob);
+  const link=document.createElement('a');
+  link.href=url;link.download=filename;
+  document.body.append(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+$('saveSheetProject').addEventListener('click',()=>{
+  try {
+    const project=createSheetProject({
+      unit:unitMode,
+      meta:{project:$('projectName').value,assembly:$('assemblyName').value,
+        preparedBy:$('preparedBy').value},
+      parts:files,defs,
+    });
+    downloadLocal(JSON.stringify(project,null,2),
+      projectFilename(project.meta.project),'application/json');
+    $('projectFileStatus').textContent='Proyecto editable guardado.';
+  } catch(error) { $('projectFileStatus').textContent=error.message; }
+});
+$('loadSheetProject').addEventListener('click',()=>$('sheetProjectFile').click());
+$('sheetProjectFile').addEventListener('change',async(e)=>{
+  const file=e.target.files?.[0];e.target.value='';
+  if(!file)return;
+  if(file.size>25*1024*1024) {
+    $('projectFileStatus').textContent='Archivo mayor a 25 MB.';
+    return;
+  }
+  try {
+    const parsed=readSheetProject(JSON.parse(await file.text()));
+    if((files.length||defs.length) &&
+       !confirm('¿Reemplazar el proyecto actual? Guarda antes una copia si deseas conservarlo.'))return;
+    invalidateSheetResult();
+    files=parsed.parts;
+    defs=parsed.defs.map((d,i)=>({...d,id:i+1}));
+    nextId=defs.length+1;
+    unitMode=parsed.unit;
+    $('units').value=unitMode;
+    $('projectName').value=parsed.meta.project;
+    $('assemblyName').value=parsed.meta.assembly;
+    $('preparedBy').value=parsed.meta.preparedBy;
+    const inch=unitMode==='in';
+    $('capW').value=inch?48:1220;
+    $('capH').value=inch?96:2440;
+    $('capMargin').value=inch?0.4:10;
+    $('capGap').value=inch?0.12:3;
+    updateUnitsUI();renderPieces();renderDefs();showPanel('filesPanel');
+    $('projectFileStatus').textContent='Proyecto restaurado. Recalcula antes de exportar.';
+  } catch(err) { $('projectFileStatus').textContent='No se pudo abrir: '+err.message; }
+});
+$('exportCutList').addEventListener('click',()=>{
+  if(!result||result.unplaced.length)return;
+  const rows=[['Lámina','Material','Calibre','Pieza','Ítem','Rotación (°)','X','Y','Ancho','Alto','Unidad']];
+  for(let i=0;i<result.sections.length;i++){
+    const sh=result.sections[i];
+    for(let j=0;j<sh.items.length;j++){
+      const it=sh.items[j],b=it.bb;
+      rows.push([i+1,sh.def.material,sh.def.calibre,it.name,j+1,it.angle,
+        b.minX.toFixed(4),b.minY.toFixed(4),(b.maxX-b.minX).toFixed(4),
+        (b.maxY-b.minY).toFixed(4),unitLabel()]);
+    }
+  }
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',')).join('\r\n');
+  downloadLocal(csv,'nesting_lista_cortes.csv','text/csv;charset=utf-8');
+});
+
 // ---------- Aplicar material o calibre a todas las piezas ----------
 function fillSelect(id, options) {
   const sel = $(id);
@@ -128,6 +201,7 @@ function applyBulk(field, value, label) {
   if (!targets.length) { alert('No hay DXF cargados.'); return; }
   if (!confirm(`¿Asignar ${label} "${value}" a las ${targets.length} pieza(s)? Se reemplazan los valores actuales.`)) return;
   targets.forEach((f) => (f[field] = value));
+  invalidateSheetResult();
   renderPieces();
   $('fileMsg').textContent = `${label} "${value}" aplicado a ${targets.length} pieza(s).`;
 }
@@ -187,7 +261,7 @@ function renderPieces() {
         el('td', {}, [dropdown(f.calibre, CALIBRE_OPTIONS, (v) => (f.calibre = v), 'Calibre...', disabled)]),
         el('td', { textContent: f.error ? 'Error: ' + f.error : 'OK', className: f.error ? 'err' : 'ok' }),
         el('td', {}, [el('button', { type: 'button', className: 'danger small', textContent: 'Quitar', onclick: () => {
-          if (confirm(`¿Quitar el archivo "${f.name}" de la lista?`)) { files = files.filter((item) => item !== f); renderPieces(); updateUnitsUI(); }
+          if (confirm(`¿Quitar el archivo "${f.name}" de la lista?`)) { files = files.filter((item) => item !== f); invalidateSheetResult(); renderPieces(); updateUnitsUI(); }
         } })]),
       ])
     );
@@ -224,7 +298,7 @@ function renderDefs() {
   defs.forEach((d, i) => {
     const angles = el('select', {}, ANGLE_OPTIONS.map((o) => el('option', { value: o.value, textContent: o.label })));
     angles.value = d.angles;
-    angles.addEventListener('change', () => (d.angles = angles.value));
+    angles.addEventListener('change', () => { d.angles = angles.value; invalidateSheetResult(); });
     box.append(
       el('div', { className: 'defcard' }, [
         el('div', { className: 'defhead', textContent: `Lámina tipo ${i + 1}` }),
@@ -240,7 +314,7 @@ function renderDefs() {
         el('button', {
           className: 'danger small',
           textContent: 'Quitar',
-          onclick: () => { defs.splice(i, 1); renderDefs(); },
+          onclick: () => { defs.splice(i, 1); invalidateSheetResult(); renderDefs(); },
         }),
       ])
     );
@@ -410,7 +484,9 @@ function renderResult() {
     });
   }
   $('finalize').disabled = false;
-  $('exportDxf').disabled = false;
+  $('exportDxf').disabled = !complete;
+  $('exportCutList').disabled = !complete;
+  $('finalize').disabled = !complete;
   showPanel('resultPanel');
 }
 
