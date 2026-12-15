@@ -1,0 +1,65 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { nestGroup, validateNestResult } from '../js/nester.js';
+import { contourContactPositions } from '../js/contour-search.js';
+import { makeRemnantInventory,readRemnantInventory,remnantToSheetDefs } from '../js/remnant-inventory.js';
+import { prepareCutSequence,cutSequenceCSV } from '../js/cut-preparation.js';
+
+function rect(name,w,h,qty=1){
+  return {name,outer:[[0,0],[w,0],[w,h],[0,h]],holes:[],area:w*h,qty};
+}
+const stock=(extra={})=>({id:1,W:100,H:100,margin:0,gap:1,angles:[0,90],material:'A36',calibre:'11',...extra});
+
+test('búsqueda de contornos devuelve contactos candidatos finitos y reproducibles',()=>{
+  const A=[[0,0],[80,0],[80,20],[20,20],[20,80],[0,80]];
+  const B=[[0,0],[15,0],[15,15],[0,15]];
+  const a=contourContactPositions(B,A,1);
+  const b=contourContactPositions(B,A,1);
+  assert.deepEqual(a,b);
+  assert.ok(a.length>20);
+  assert.ok(a.every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)));
+});
+test('contorno en L admite una pieza dentro del entrante aunque las cajas se crucen',async()=>{
+  const L={name:'Escuadra',outer:[[0,0],[80,0],[80,20],[20,20],[20,80],[0,80]],
+    holes:[],area:2800,qty:1};
+  const B=rect('Relleno',15,15,1);
+  const plan=await nestGroup({pieces:[L,B],defs:[stock({W:83,H:83})]});
+  assert.equal(plan.unplaced.length,0);
+  assert.equal(plan.sheets.length,1);
+  assert.equal(plan.sheets[0].items.length,2);
+  assert.ok(validateNestResult(plan,[L,B]).ok);
+});
+test('inventario de retazos se exporta, valida y requiere confirmación física',()=>{
+  const sheet={def:stock({W:120,H:80}),items:[{
+    name:'P',area:3000,poly:[[0,0],[60,0],[60,50],[0,50]],
+    holes:[],bb:{minX:0,minY:0,maxX:60,maxY:50},
+  }]};
+  const inv=makeRemnantInventory([sheet],'in',10,10);
+  assert.equal(inv.items.length,1);
+  assert.equal(inv.items[0].verified,false);
+  assert.throws(()=>remnantToSheetDefs(inv,10,'in'),/Confirma/);
+  const confirmed={...inv,items:inv.items.map(i=>({...i,verified:true}))};
+  const data=readRemnantInventory(JSON.parse(JSON.stringify(confirmed)));
+  assert.equal(remnantToSheetDefs(data,10,'in')[0].available,1);
+  assert.throws(()=>remnantToSheetDefs(data,10,'mm'),/unidades/);
+});
+test('inventario limitado nunca abre más retazos de los disponibles',async()=>{
+  const pieces=[rect('Corte',90,90,2)];
+  const def=stock({gap:0,available:1});
+  const limited=await nestGroup({pieces,defs:[def]});
+  assert.equal(limited.sheets.length,1);
+  assert.equal(limited.unplaced.length,1);
+  const free=await nestGroup({pieces,defs:[stock({gap:0})]});
+  assert.equal(free.sheets.length,2);
+  assert.equal(free.unplaced.length,0);
+});
+test('secuencia de corte prepara barrenos antes del contorno exterior',()=>{
+  const outside=[[0,0],[50,0],[50,40],[0,40]];
+  const hole=[[10,10],[20,10],[20,20],[10,20]];
+  const operations=prepareCutSequence([{def:stock(),items:[{
+    name:'Placa A',poly:outside,holes:[hole],area:1900,angle:0,
+  }]}]);
+  assert.deepEqual(operations.map(o=>o.type),['INTERIOR','EXTERIOR']);
+  assert.match(cutSequenceCSV(operations,'mm'),/INTERIOR/);
+  assert.match(cutSequenceCSV(operations,'mm'),/EXTERIOR/);
+});
