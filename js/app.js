@@ -282,7 +282,11 @@ $('calc').addEventListener('click', async () => {
   }
 
   $('calc').disabled = true;
-  result = { sections: [], unplaced: [] };
+  // No publicar resultados parciales ni planos obsoletos si hay un error.
+  result = null;
+  $('finalize').disabled = true;
+  $('exportDxf').disabled = true;
+  const nextResult = { sections: [], unplaced: [] };
   try {
     for (const [k, pcs] of groups) {
       const gdefs = defs
@@ -294,10 +298,17 @@ $('calc').addEventListener('click', async () => {
         defs: gdefs,
         onProgress: (i, t) => (statusBox.textContent = `${k.split('|').join(' · ')}: pieza ${i} de ${t}`),
       });
-      result.sections.push(...r.sheets.map((s) => s));
-      result.unplaced.push(...r.unplaced.map((n) => `${n} (${k.split('|').join(' · ')})`));
+      nextResult.sections.push(...r.sheets.map((s) => s));
+      nextResult.unplaced.push(...r.unplaced.map((n) => `${n} (${k.split('|').join(' · ')})`));
     }
+    result = nextResult;
     renderResult();
+  } catch (error) {
+    result = null;
+    $('finalize').disabled = true;
+    $('exportDxf').disabled = true;
+    $('pdfStatus').textContent = 'No se pudo validar el nesting. Corrige los datos antes de exportar.';
+    alert('No se pudo completar un nesting seguro: ' + error.message);
   } finally {
     $('calc').disabled = false;
     statusBox.textContent = '';
