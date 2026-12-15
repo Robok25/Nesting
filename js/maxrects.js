@@ -93,7 +93,7 @@ function lexCompare(a,b) {
   }
   return 0;
 }
-function offer(sheet, part, style, cache) {
+function offer(sheet, part, style, cache, repeatCount=1) {
   let best=null;
   const g=sheet.def.gap||0;
   for(const v of variants(part,sheet.def,cache)) {
@@ -104,7 +104,14 @@ function offer(sheet, part, style, cache) {
       // La doble verificacion es importante para errores de punto flotante.
       if(x+v.w>sheet.def.W-sheet.def.margin+EPS ||
          y+v.h>sheet.def.H-sheet.def.margin+EPS)continue;
-      const score=scores(sheet,space,x,y,aw,ah,style);
+      const base=scores(sheet,space,x,y,aw,ah,style);
+      // Para piezas repetidas, anticipar cuantas caben en una
+      // reticula antes de elegir la primera orientación.
+      // Este desempate evita que 4 paneles de 60x40 se giren a 40x60
+      // en una lámina 120x80, desperdiciando otra lámina.
+      const grid=Math.floor((space.w+EPS)/aw)*Math.floor((space.h+EPS)/ah);
+      const score=sheet.items.length===0&&repeatCount>1
+        ? [-Math.min(repeatCount,grid),...base] : base;
       if(!best||lexCompare(score,best.score)<0||
         (lexCompare(score,best.score)===0&&v.angle<best.v.angle))
         best={x,y,v,score,part};
@@ -150,9 +157,11 @@ function chooseNext(sheet, pending, style, order, cache) {
   // Global: en cada espacio evalua todas las piezas restantes, no solo
   // la primera. Evita dejar huecos utilizables para un corte anterior.
   const global=order==='global';
+  const counts=new Map();
+  for(const p of pending)counts.set(p.uid,(counts.get(p.uid)||0)+1);
   for(let i=0;i<pending.length;i++) {
     const part=pending[i];
-    const candidate=offer(sheet,part,style,cache);
+    const candidate=offer(sheet,part,style,cache,counts.get(part.uid));
     if(!candidate)continue;
     if(!global)return {index:i,fit:candidate};
     // Priorizar una region ajustada; en igualdad, pieza de mayor area
@@ -170,8 +179,10 @@ function selectNewSheet(pending,defs,style,cache) {
     const sh=startSheet(def);
     if(!sh)continue;
     let largest=0,first=null;
+    const counts=new Map();
+    for(const p of pending)counts.set(p.uid,(counts.get(p.uid)||0)+1);
     for(const p of pending) {
-      const fit=offer(sh,p,style,cache);
+      const fit=offer(sh,p,style,cache,counts.get(p.uid));
       if(!fit)continue;
       largest=Math.max(largest,p.rank.area);
       if(!first||p.rank.area>first.part.rank.area)first=fit;
